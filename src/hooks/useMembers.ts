@@ -116,8 +116,9 @@ export const useAddMember = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (member: NewMember) => {
-      const { error } = await supabase.from("members").insert(member);
+      const { data, error } = await supabase.from("members").insert(member).select().single();
       if (error) throw error;
+      return data as MemberRow;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["members"] });
@@ -153,6 +154,26 @@ export const useUpdateMember = () => {
       queryClient.invalidateQueries({ queryKey: ["members"] });
       queryClient.invalidateQueries({ queryKey: ["member", id] });
       toast.success("Profil mis à jour !");
+    },
+    onError: (err: Error) => toast.error(`Erreur: ${err.message}`),
+  });
+};
+
+export const useAddWeightEntry = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ memberId, weight, date }: { memberId: string; weight: number; date: string }) => {
+      const { error } = await supabase.from("weight_history").insert({
+        member_id: memberId,
+        weight,
+        date,
+      });
+      if (error) throw error;
+    },
+    onSuccess: (_data, { memberId }) => {
+      queryClient.invalidateQueries({ queryKey: ["member", memberId] });
+      queryClient.invalidateQueries({ queryKey: ["members"] });
+      toast.success("Mesure de poids enregistrée !");
     },
     onError: (err: Error) => toast.error(`Erreur: ${err.message}`),
   });

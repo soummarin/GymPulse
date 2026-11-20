@@ -1,19 +1,24 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, Plus, Download, Users as UsersIcon, Eye, Loader2 } from "lucide-react";
+import { Search, Plus, Download, Users as UsersIcon, Eye, Loader2, FileText, FileSpreadsheet, ChevronDown } from "lucide-react";
 import { useMembers, getMemberInsights, useAddMember, MemberWithRelations } from "@/hooks/useMembers";
 import { useTrainers } from "@/hooks/useTrainers";
+import { useAddSubscription } from "@/hooks/useSubscriptions";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { MemberInsightsPanel } from "@/components/MemberInsightsPanel";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
-import { format } from "date-fns";
+import { format, addMonths, addYears } from "date-fns";
+import * as XLSX from "xlsx";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 const Members = () => {
   const [search, setSearch] = useState("");
@@ -26,19 +31,52 @@ const Members = () => {
   const { data: members = [], isLoading } = useMembers();
   const { data: trainers = [] } = useTrainers();
   const addMember = useAddMember();
+  const addSubscription = useAddSubscription();
 
   const [newMember, setNewMember] = useState({ name: "", email: "", phone: "", age: "", gender: "male" as const, fitness_goal: "", trainer_id: "" });
+  const [initialPlan, setInitialPlan] = useState<string>("monthly");
 
   const handleAddMember = async () => {
     if (!newMember.name || !newMember.email) { toast.error("Nom et email requis"); return; }
-    await addMember.mutateAsync({
-      name: newMember.name, email: newMember.email, phone: newMember.phone,
-      age: Number(newMember.age) || 18, gender: newMember.gender, fitness_goal: newMember.fitness_goal,
+    const created = await addMember.mutateAsync({
+      name: newMember.name,
+      email: newMember.email,
+      phone: newMember.phone,
+      age: Number(newMember.age) || 18,
+      gender: newMember.gender,
+      fitness_goal: newMember.fitness_goal,
       join_date: format(new Date(), "yyyy-MM-dd"),
       trainer_id: newMember.trainer_id || null,
     });
+
+    if (created && initialPlan !== "none") {
+      const planPrices: Record<string, number> = { monthly: 4000, "3-months": 10000, "6-months": 18000, yearly: 30000 };
+      const today = new Date();
+      let endDate = format(addMonths(today, 1), "yyyy-MM-dd");
+      if (initialPlan === "3-months") endDate = format(addMonths(today, 3), "yyyy-MM-dd");
+      if (initialPlan === "6-months") endDate = format(addMonths(today, 6), "yyyy-MM-dd");
+      if (initialPlan === "yearly") endDate = format(addYears(today, 1), "yyyy-MM-dd");
+
+      try {
+        await addSubscription.mutateAsync({
+          member_id: created.id,
+          plan: initialPlan as any,
+          start_date: format(today, "yyyy-MM-dd"),
+          end_date: endDate,
+          total_sessions: null,
+          price: planPrices[initialPlan] || 4000,
+          status: "active",
+          record_payment: true,
+          payment_method: "cash",
+        });
+      } catch (err) {
+        console.warn("Could not create initial subscription:", err);
+      }
+    }
+
     setShowAddDialog(false);
     setNewMember({ name: "", email: "", phone: "", age: "", gender: "male", fitness_goal: "", trainer_id: "" });
+    setInitialPlan("monthly");
   };
 
   const filtered = members.filter(m => {
@@ -49,13 +87,47 @@ const Members = () => {
     return matchesSearch && matchesStatus && matchesTrainer;
   });
 
-  const exportCSV = () => {
-    const headers = "Nom,Email,Téléphone,Âge,Genre,Objectif\n";
-    const rows = filtered.map(m => `${m.name},${m.email},${m.phone},${m.age},${m.gender},${m.fitness_goal}`).join("\n");
-    const blob = new Blob([headers + rows], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a"); a.href = url; a.download = "membres.csv"; a.click();
-    toast.success("Liste des membres exportée");
+  const exportToExcel = () => {
+    const data = filtered.map(m => ({
+      Nom: m.name,
+      Email: m.email,
+      Téléphone: m.phone,
+      Âge: m.age,
+      Genre: m.gender === "male" ? "Homme" : m.gender === "female" ? "Femme" : "Autre",
+      Objectif: m.fitness_goal
+    }));
+    const worksheet = XLSX.utils.json_to_sheet(data);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Membres");
+    XLSX.writeFile(workbook, "membres_gympulse.xlsx");
+    toast.success("Fichier Excel exporté avec succès");
+  };
+
+  const exportToPDF = () => {
+    const doc = new jsPDF();
+    doc.text("Liste des Membres - GymPulse", 14, 15);
+    
+    const tableColumn = ["Nom", "Email", "Téléphone", "Âge", "Genre", "Objectif"];
+    const tableRows = filtered.map(m => [
+      m.name,
+      m.email,
+      m.phone,
+      m.age.toString(),
+      m.gender === "male" ? "Homme" : m.gender === "female" ? "Femme" : "Autre",
+      m.fitness_goal
+    ]);
+
+    autoTable(doc, {
+      head: [tableColumn],
+      body: tableRows,
+      startY: 20,
+      theme: 'grid',
+      styles: { fontSize: 9 },
+      headStyles: { fillColor: [16, 185, 129] } // emerald-500
+    });
+
+    doc.save("membres_gympulse.pdf");
+    toast.success("Fichier PDF exporté avec succès");
   };
 
   const statusBadge = (status: string) => {
@@ -83,7 +155,25 @@ const Members = () => {
           <p className="text-muted-foreground text-sm mt-1">{filtered.length} membres trouvés</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Exporter</Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm">
+                <Download className="h-4 w-4 mr-2" />
+                Exporter
+                <ChevronDown className="h-4 w-4 ml-2 opacity-50" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48 bg-card border-border">
+              <DropdownMenuItem onClick={exportToPDF} className="cursor-pointer hover:bg-secondary">
+                <FileText className="h-4 w-4 mr-2 text-red-500" />
+                Exporter en PDF
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={exportToExcel} className="cursor-pointer hover:bg-secondary">
+                <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-500" />
+                Exporter en Excel
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
             <DialogTrigger asChild>
               <Button size="sm" className="gradient-primary text-primary-foreground"><Plus className="h-4 w-4 mr-1" /> Ajouter</Button>
@@ -109,6 +199,29 @@ const Members = () => {
                       <SelectItem value="Prise de masse">Prise de masse</SelectItem>
                       <SelectItem value="Remise en forme">Remise en forme</SelectItem>
                       <SelectItem value="Souplesse">Souplesse</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div><Label className="text-muted-foreground text-xs">Coach attitré</Label>
+                  <Select value={newMember.trainer_id || "none"} onValueChange={v => setNewMember(p => ({...p, trainer_id: v === "none" ? "" : v}))}>
+                    <SelectTrigger><SelectValue placeholder="Aucun" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Aucun coach</SelectItem>
+                      {trainers.map(t => (
+                        <SelectItem key={t.id} value={t.id}>{t.name} ({t.specialization})</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div><Label className="text-muted-foreground text-xs">Formule d'abonnement</Label>
+                  <Select value={initialPlan} onValueChange={setInitialPlan}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Aucun abonnement</SelectItem>
+                      <SelectItem value="monthly">Mensuel (4 000 DA)</SelectItem>
+                      <SelectItem value="3-months">3 Mois (10 000 DA)</SelectItem>
+                      <SelectItem value="6-months">6 Mois (18 000 DA)</SelectItem>
+                      <SelectItem value="yearly">Annuel (30 000 DA)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -156,7 +269,7 @@ const Members = () => {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -10 }}
-                  transition={{ delay: i * 0.03 }}
+                  transition={{ duration: 0.12 }}
                   className={`glass-card rounded-xl p-4 cursor-pointer transition-all hover:border-primary/30 ${selectedMember?.id === m.id ? "border-primary/50 glow-primary" : ""}`}
                   onClick={() => setSelectedMember(m)}
                 >

@@ -40,7 +40,7 @@ const Notifications = () => {
 
       <div className="space-y-3">
         {notifs.map((n: NotificationRow, i: number) => (
-          <motion.div key={n.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}
+          <motion.div key={n.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.12 }}
             className={`glass-card rounded-xl p-4 flex items-center gap-3 transition-all ${!n.read ? "border-primary/20" : "opacity-60"}`}>
             <Bell className={`h-4 w-4 shrink-0 ${!n.read ? "text-primary" : "text-muted-foreground"}`} />
             <Badge variant="outline" className={`${typeStyle[n.type]} text-xs shrink-0`}>{typeLabel(n.type)}</Badge>

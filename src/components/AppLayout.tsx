@@ -1,5 +1,12 @@
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { useLocation, Link } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import { Bell, ChevronRight, User } from "lucide-react";
+import { useNotifications } from "@/hooks/useNotifications";
+import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/components/ui/button";
 
 function AnimatedBackground() {
   return (
@@ -42,18 +49,104 @@ function AnimatedBackground() {
   );
 }
 
+const pageTitles: Record<string, { title: string; parent?: { label: string; url: string } }> = {
+  "/": { title: "Tableau de bord" },
+  "/members": { title: "Membres" },
+  "/subscriptions": { title: "Abonnements" },
+  "/classes": { title: "Planning des cours" },
+  "/attendance": { title: "Pointage & Présences" },
+  "/payments": { title: "Paiements & Facturation" },
+  "/trainers": { title: "Coachs" },
+  "/notifications": { title: "Centre de notifications" },
+  "/profile": { title: "Profil & Paramètres de l'établissement" },
+};
+
 export function AppLayout({ children }: { children: React.ReactNode }) {
+  const location = useLocation();
+  const { data: notifications = [] } = useNotifications();
+  const unreadCount = notifications.filter(n => !n.read).length;
+  const { user } = useAuth();
+
+  const getPageMeta = () => {
+    if (pageTitles[location.pathname]) {
+      return pageTitles[location.pathname];
+    }
+    if (location.pathname.startsWith("/members/")) {
+      return { title: "Fiche Membre", parent: { label: "Membres", url: "/members" } };
+    }
+    return { title: "GymPulse" };
+  };
+
+  const currentMeta = getPageMeta();
+  const userDisplayName = user?.user_metadata?.full_name || user?.email?.split("@")[0] || "Admin";
+
   return (
     <SidebarProvider>
-      <div className="min-h-screen flex w-full relative">
+      <div className="min-h-screen flex w-full relative bg-background text-foreground">
         <AnimatedBackground />
         <AppSidebar />
         <div className="flex-1 flex flex-col min-w-0 relative z-10">
-          <header className="h-14 flex items-center border-b border-border/50 px-4 shrink-0 bg-background/60 backdrop-blur-md sticky top-0 z-20">
-            <SidebarTrigger className="text-muted-foreground hover:text-foreground transition-colors" />
+          <header className="h-14 flex items-center justify-between border-b border-border/50 px-4 shrink-0 bg-background/60 backdrop-blur-md sticky top-0 z-20">
+            <div className="flex items-center gap-3">
+              <SidebarTrigger className="text-muted-foreground hover:text-foreground transition-colors" />
+              <div className="h-4 w-[1px] bg-border/60 hidden sm:block" />
+              <nav className="flex items-center gap-1.5 text-xs sm:text-sm">
+                {currentMeta.parent ? (
+                  <>
+                    <Link to={currentMeta.parent.url} className="text-muted-foreground hover:text-foreground transition-colors">
+                      {currentMeta.parent.label}
+                    </Link>
+                    <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/60" />
+                    <span className="font-semibold text-foreground">{currentMeta.title}</span>
+                  </>
+                ) : (
+                  <span className="font-semibold text-foreground">{currentMeta.title}</span>
+                )}
+              </nav>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Link to="/notifications">
+                <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground">
+                  <Bell className="h-4 w-4" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-destructive animate-pulse ring-2 ring-background" />
+                  )}
+                  <span className="sr-only">Notifications</span>
+                </Button>
+              </Link>
+
+              <ThemeToggle />
+
+              {user && (
+                <Link
+                  to="/profile"
+                  className="flex items-center gap-2 pl-2 border-l border-border/50 text-xs text-muted-foreground hover:text-foreground transition-colors py-1 px-1.5 rounded-lg hover:bg-secondary/40"
+                  title="Voir le profil administrateur"
+                >
+                  <div className="h-6 w-6 rounded-full gradient-primary flex items-center justify-center text-[10px] font-bold text-primary-foreground shadow-sm">
+                    {userDisplayName.slice(0, 1).toUpperCase()}
+                  </div>
+                  <span className="truncate max-w-[130px] font-medium hidden sm:inline-block">
+                    {userDisplayName}
+                  </span>
+                </Link>
+              )}
+            </div>
           </header>
           <main className="flex-1 overflow-auto scrollbar-thin">
-            {children}
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={location.pathname}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.12, ease: "easeOut" }}
+                className="h-full"
+              >
+                {children}
+              </motion.div>
+            </AnimatePresence>
           </main>
         </div>
       </div>

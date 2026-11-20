@@ -1,10 +1,10 @@
-import { LayoutDashboard, Users, CreditCard, CalendarCheck, Receipt, Dumbbell, Bell, LogOut, Sun, Moon } from "lucide-react";
+import { LayoutDashboard, Users, CreditCard, CalendarCheck, Receipt, Dumbbell, Bell, LogOut, CalendarDays, UserCircle } from "lucide-react";
 import logo from "@/images/logo.jpg";
 import { NavLink } from "@/components/NavLink";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useAuth } from "@/hooks/useAuth";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
-import { useState, useEffect } from "react";
 import {
   Sidebar,
   SidebarContent,
@@ -22,10 +22,12 @@ const navItems = [
   { title: "Tableau de bord", url: "/", icon: LayoutDashboard },
   { title: "Membres", url: "/members", icon: Users },
   { title: "Abonnements", url: "/subscriptions", icon: CreditCard },
+  { title: "Planning", url: "/classes", icon: CalendarDays },
   { title: "Présence", url: "/attendance", icon: CalendarCheck },
   { title: "Paiements", url: "/payments", icon: Receipt },
   { title: "Coachs", url: "/trainers", icon: Dumbbell },
   { title: "Notifications", url: "/notifications", icon: Bell },
+  { title: "Mon Profil", url: "/profile", icon: UserCircle },
 ];
 
 export function AppSidebar() {
@@ -34,28 +36,6 @@ export function AppSidebar() {
   const { data: notifications = [] } = useNotifications();
   const unreadCount = notifications.filter(n => !n.read).length;
   const { signOut, user } = useAuth();
-
-  const [isDark, setIsDark] = useState(() => {
-    const storedTheme = localStorage.getItem("theme");
-    if (storedTheme) {
-      return storedTheme === "dark";
-    }
-    return window.matchMedia("(prefers-color-scheme: dark)").matches;
-  });
-
-  useEffect(() => {
-    if (isDark) {
-      document.documentElement.classList.add("dark");
-      localStorage.setItem("theme", "dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-      localStorage.setItem("theme", "light");
-    }
-  }, [isDark]);
-
-  const toggleTheme = () => {
-    setIsDark(prev => !prev);
-  };
 
   return (
     <Sidebar collapsible="icon" className="border-r border-border/50">
@@ -104,12 +84,15 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="p-3">
-        {!collapsed && user && (
-          <div className="text-xs text-muted-foreground truncate mb-2 px-1">
-            {user.email}
-          </div>
-        )}
+      <SidebarFooter className="p-3 space-y-2">
+        <div className="flex items-center justify-between px-1">
+          {!collapsed && user && (
+            <div className="text-xs text-muted-foreground truncate max-w-[130px]">
+              {user.email}
+            </div>
+          )}
+          <ThemeToggle className="h-7 w-7 text-muted-foreground hover:text-foreground" />
+        </div>
         <Button
           variant="ghost"
           size={collapsed ? "icon" : "sm"}

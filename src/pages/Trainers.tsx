@@ -90,7 +90,7 @@ const Trainers = () => {
               key={t.id}
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.08 }}
+              transition={{ duration: 0.15 }}
               className="glass-card rounded-xl p-5 space-y-4 hover:border-primary/30 transition-all duration-300"
             >
               <div className="flex items-center gap-3">

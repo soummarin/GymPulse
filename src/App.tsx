@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
+import { ThemeProvider } from "next-themes";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -14,16 +15,22 @@ import Payments from "./pages/Payments";
 import Trainers from "./pages/Trainers";
 import Notifications from "./pages/Notifications";
 import Auth from "./pages/Auth";
+import Classes from "./pages/Classes";
+import Profile from "./pages/Profile";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: false, // Do not retry failed queries (prevents 20s hangs when DB tables are missing)
-      refetchOnWindowFocus: false,
+      retry: false, // Prevents hanging on missing tables
+      refetchOnWindowFocus: false, // Prevents sudden refetch flickers
+      staleTime: 1000 * 60 * 5, // 5 minutes cache: instant page transitions without loading spinners
+      gcTime: 1000 * 60 * 30, // 30 minutes garbage collection retention
     },
   },
-});function ProtectedRoute({ children }: { children: React.ReactNode }) {
+});
+
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) {
     return (
@@ -54,22 +61,26 @@ const AppRoutes = () => (
     <Route path="/payments" element={<ProtectedRoute><AppLayout><Payments /></AppLayout></ProtectedRoute>} />
     <Route path="/trainers" element={<ProtectedRoute><AppLayout><Trainers /></AppLayout></ProtectedRoute>} />
     <Route path="/notifications" element={<ProtectedRoute><AppLayout><Notifications /></AppLayout></ProtectedRoute>} />
+    <Route path="/classes" element={<ProtectedRoute><AppLayout><Classes /></AppLayout></ProtectedRoute>} />
+    <Route path="/profile" element={<ProtectedRoute><AppLayout><Profile /></AppLayout></ProtectedRoute>} />
     <Route path="*" element={<NotFound />} />
   </Routes>
 );
 
 const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter>
-        <AuthProvider>
-          <AppRoutes />
-        </AuthProvider>
-      </BrowserRouter>
-    </TooltipProvider>
-  </QueryClientProvider>
+  <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <BrowserRouter>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </BrowserRouter>
+      </TooltipProvider>
+    </QueryClientProvider>
+  </ThemeProvider>
 );
 
 export default App;

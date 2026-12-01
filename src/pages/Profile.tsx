@@ -1,9 +1,7 @@
 import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
 import {
   User,
   Mail,
-  Phone,
   Shield,
   Building,
   Lock,
@@ -12,15 +10,17 @@ import {
   KeyRound,
   Eye,
   EyeOff,
-  Bell,
   Sun,
   Moon,
   Sparkles,
   MapPin,
-  Calendar
+  Calendar,
+  RotateCcw
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
+import { useQueryClient } from "@tanstack/react-query";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
+import { isDemoMode, resetDemoDatabase } from "@/lib/demo-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,7 +49,8 @@ const defaultGymSettings: GymSettings = {
 };
 
 const Profile = () => {
-  const { user } = useAuth();
+  const { user, isDemo } = useAuth();
+  const queryClient = useQueryClient();
   const { theme, setTheme } = useTheme();
 
   // Profile Form State
@@ -99,7 +100,7 @@ const Profile = () => {
       localStorage.setItem("gympulse_admin_phone", phone);
       localStorage.setItem("gympulse_admin_role", role);
 
-      if (user) {
+      if (user && !isDemoMode() && isSupabaseConfigured) {
         await supabase.auth.updateUser({
           data: {
             full_name: fullName,
@@ -108,9 +109,11 @@ const Profile = () => {
           },
         });
       }
+      window.dispatchEvent(new Event("gympulse:profile-updated"));
       toast.success("Profil administrateur mis à jour avec succès !");
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn("Could not sync with Supabase auth:", err);
+      window.dispatchEvent(new Event("gympulse:profile-updated"));
       toast.success("Profil sauvegardé localement !");
     } finally {
       setSavingProfile(false);
@@ -142,13 +145,20 @@ const Profile = () => {
 
     setUpdatingPassword(true);
     try {
+      if (isDemoMode() || !isSupabaseConfigured) {
+        toast.success("Mot de passe mis à jour (Mode Démo) !");
+        setNewPassword("");
+        setConfirmPassword("");
+        return;
+      }
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) throw error;
       toast.success("Mot de passe mis à jour avec succès !");
       setNewPassword("");
       setConfirmPassword("");
-    } catch (err: any) {
-      toast.error(err.message || "Erreur lors du changement de mot de passe");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Erreur lors du changement de mot de passe";
+      toast.error(message);
     } finally {
       setUpdatingPassword(false);
     }
@@ -498,6 +508,26 @@ const Profile = () => {
                   onCheckedChange={handleToggleEmailAlerts}
                 />
               </div>
+
+              {isDemo && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4">
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">Réinitialiser les données de démonstration</p>
+                    <p className="text-xs text-muted-foreground">Restaurer les membres, paiements, abonnements et présences d'origine.</p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      resetDemoDatabase();
+                      queryClient.invalidateQueries();
+                      toast.success("Données de démonstration restaurées !");
+                    }}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5 mr-1.5" /> Réinitialiser la démo
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         </TabsContent>

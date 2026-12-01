@@ -266,8 +266,9 @@ export async function seedDemoDatabase(): Promise<{ success: boolean; message: s
     await supabase.from("notifications").insert(notifsData);
 
     return { success: true, message: "Données de démonstration chargées avec succès !" };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Error seeding demo database:", err);
-    return { success: false, message: err?.message || "Erreur lors du chargement des données" };
+    const message = err instanceof Error ? err.message : "Erreur lors du chargement des données";
+    return { success: false, message };
   }
 }

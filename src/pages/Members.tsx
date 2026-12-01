@@ -1,9 +1,15 @@
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { Search, Plus, Download, Users as UsersIcon, Eye, Loader2, FileText, FileSpreadsheet, ChevronDown } from "lucide-react";
 import { useMembers, getMemberInsights, useAddMember, MemberWithRelations } from "@/hooks/useMembers";
 import { useTrainers } from "@/hooks/useTrainers";
 import { useAddSubscription } from "@/hooks/useSubscriptions";
+import {
+  PLAN_PRICES,
+  SubscriptionPlan,
+  calculateSubscriptionEndDate,
+  getEffectiveSubscriptionStatus,
+  getLatestSubscription,
+} from "@/lib/subscription-utils";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +21,7 @@ import { MemberInsightsPanel } from "@/components/MemberInsightsPanel";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
-import { format, addMonths, addYears } from "date-fns";
+import { format } from "date-fns";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -50,21 +56,18 @@ const Members = () => {
     });
 
     if (created && initialPlan !== "none") {
-      const planPrices: Record<string, number> = { monthly: 4000, "3-months": 10000, "6-months": 18000, yearly: 30000 };
-      const today = new Date();
-      let endDate = format(addMonths(today, 1), "yyyy-MM-dd");
-      if (initialPlan === "3-months") endDate = format(addMonths(today, 3), "yyyy-MM-dd");
-      if (initialPlan === "6-months") endDate = format(addMonths(today, 6), "yyyy-MM-dd");
-      if (initialPlan === "yearly") endDate = format(addYears(today, 1), "yyyy-MM-dd");
+      const plan = initialPlan as SubscriptionPlan;
+      const startDateStr = format(new Date(), "yyyy-MM-dd");
+      const endDate = calculateSubscriptionEndDate(startDateStr, plan);
 
       try {
         await addSubscription.mutateAsync({
           member_id: created.id,
-          plan: initialPlan as any,
-          start_date: format(today, "yyyy-MM-dd"),
+          plan,
+          start_date: startDateStr,
           end_date: endDate,
           total_sessions: null,
-          price: planPrices[initialPlan] || 4000,
+          price: PLAN_PRICES[plan] || 4000,
           status: "active",
           record_payment: true,
           payment_method: "cash",
@@ -81,8 +84,9 @@ const Members = () => {
 
   const filtered = members.filter(m => {
     const matchesSearch = m.name.toLowerCase().includes(search.toLowerCase()) || m.email.toLowerCase().includes(search.toLowerCase());
-    const activeSub = m.subscriptions?.[0];
-    const matchesStatus = statusFilter === "all" || activeSub?.status === statusFilter;
+    const activeSub = getLatestSubscription(m.subscriptions);
+    const liveStatus = activeSub ? getEffectiveSubscriptionStatus(activeSub) : undefined;
+    const matchesStatus = statusFilter === "all" || liveStatus === statusFilter;
     const matchesTrainer = trainerFilter === "all" || m.trainer_id === trainerFilter;
     return matchesSearch && matchesStatus && matchesTrainer;
   });
@@ -149,7 +153,7 @@ const Members = () => {
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-display font-bold text-foreground">Membres</h1>
           <p className="text-muted-foreground text-sm mt-1">{filtered.length} membres trouvés</p>
@@ -232,7 +236,7 @@ const Members = () => {
             </DialogContent>
           </Dialog>
         </div>
-      </motion.div>
+      </div>
 
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
@@ -259,45 +263,40 @@ const Members = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 space-y-3">
-          <AnimatePresence>
-            {filtered.map((m, i) => {
-              const insights = getMemberInsights(m);
-              const activeSub = m.subscriptions?.[0];
-              return (
-                <motion.div
-                  key={m.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  transition={{ duration: 0.12 }}
-                  className={`glass-card rounded-xl p-4 cursor-pointer transition-all hover:border-primary/30 ${selectedMember?.id === m.id ? "border-primary/50 glow-primary" : ""}`}
-                  onClick={() => setSelectedMember(m)}
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="h-10 w-10 rounded-full gradient-primary flex items-center justify-center text-primary-foreground font-bold text-sm shrink-0">
-                      {m.name.split(" ").map(n => n[0]).join("")}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <p className="font-semibold text-foreground truncate">{m.name}</p>
-                        {activeSub && <Badge variant="outline" className={`${statusBadge(activeSub.status)} text-xs`}>{statusLabel(activeSub.status)}</Badge>}
-                      </div>
-                      <p className="text-xs text-muted-foreground">{m.email} · {m.fitness_goal}</p>
-                    </div>
-                    <div className="hidden sm:flex items-center gap-3 text-xs text-muted-foreground">
-                      <span>{insights.thisMonthAttendance} visites/mois</span>
-                      <span className={`font-medium ${insights.consistencyScore >= 70 ? "text-success" : insights.consistencyScore >= 40 ? "text-warning" : "text-destructive"}`}>
-                        {insights.consistencyScore}%
-                      </span>
-                    </div>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" onClick={(e) => { e.stopPropagation(); navigate(`/members/${m.id}`); }}>
-                      <Eye className="h-4 w-4" />
-                    </Button>
+          {filtered.map(m => {
+            const insights = getMemberInsights(m);
+            const activeSub = getLatestSubscription(m.subscriptions);
+            const liveStatus = activeSub ? getEffectiveSubscriptionStatus(activeSub) : undefined;
+            return (
+              <div
+                key={m.id}
+                className={`glass-card rounded-xl p-4 cursor-pointer transition-all hover:border-primary/30 ${selectedMember?.id === m.id ? "border-primary/50 glow-primary" : ""}`}
+                onClick={() => setSelectedMember(m)}
+              >
+                <div className="flex items-center gap-4">
+                  <div className="h-10 w-10 rounded-full gradient-primary flex items-center justify-center text-primary-foreground font-bold text-sm shrink-0">
+                    {m.name.split(" ").map(n => n[0]).join("")}
                   </div>
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold text-foreground truncate">{m.name}</p>
+                      {liveStatus && <Badge variant="outline" className={`${statusBadge(liveStatus)} text-xs`}>{statusLabel(liveStatus)}</Badge>}
+                    </div>
+                    <p className="text-xs text-muted-foreground">{m.email} · {m.fitness_goal}</p>
+                  </div>
+                  <div className="hidden sm:flex items-center gap-3 text-xs text-muted-foreground">
+                    <span>{insights.thisMonthAttendance} visites/mois</span>
+                    <span className={`font-medium ${insights.consistencyScore >= 70 ? "text-success" : insights.consistencyScore >= 40 ? "text-warning" : "text-destructive"}`}>
+                      {insights.consistencyScore}%
+                    </span>
+                  </div>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" onClick={(e) => { e.stopPropagation(); navigate(`/members/${m.id}`); }}>
+                    <Eye className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
           {filtered.length === 0 && (
             <div className="glass-card rounded-xl p-8 text-center">
               <UsersIcon className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
@@ -310,7 +309,7 @@ const Members = () => {
           {selectedMember ? (
             <>
               <MemberInsightsPanel member={selectedMember} />
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="glass-card rounded-xl p-5">
+              <div className="glass-card rounded-xl p-5">
                 <h3 className="font-display font-semibold text-foreground text-sm mb-3">Évolution du poids</h3>
                 <ResponsiveContainer width="100%" height={160}>
                   <LineChart data={selectedMember.weight_history}>
@@ -321,7 +320,7 @@ const Members = () => {
                     <Line type="monotone" dataKey="weight" stroke="hsl(160, 84%, 39%)" strokeWidth={2} dot={false} />
                   </LineChart>
                 </ResponsiveContainer>
-              </motion.div>
+              </div>
             </>
           ) : (
             <div className="glass-card rounded-xl p-8 text-center">

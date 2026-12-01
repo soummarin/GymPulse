@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Dumbbell, Mail, Lock, User, Loader2, Eye, EyeOff } from "lucide-react";
+import { Mail, Lock, User, Loader2, Eye, EyeOff, Sparkles } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import logo from "@/images/logo.jpg";
 import gymBg from "@/images/gym-bg.jpg";
 import { Input } from "@/components/ui/input";
@@ -23,11 +23,17 @@ const Auth = () => {
   const [authAction, setAuthAction] = useState<{ type: 'signup' | 'recovery', email: string } | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
 
-  const { signIn, signUp, signInWithGoogle } = useAuth();
+  const { signIn, signUp, signInWithGoogle, signInAsDemo } = useAuth();
   const navigate = useNavigate();
 
+  const handleDemoAccess = () => {
+    signInAsDemo();
+    toast.success("Bienvenue dans la démo interactive GymPulse !");
+    navigate("/");
+  };
+
   useEffect(() => {
-    let timer: any;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     if (resendCooldown > 0) {
       timer = setTimeout(() => setResendCooldown(c => c - 1), 1000);
     }
@@ -127,9 +133,10 @@ const Auth = () => {
         console.error("Supabase Google Auth Error:", error);
         toast.error(error.message || "Erreur de connexion avec Google.");
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Unexpected Google Auth Error:", err);
-      toast.error(err?.message || "Une erreur inattendue s'est produite.");
+      const message = err instanceof Error ? err.message : "Une erreur inattendue s'est produite.";
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -167,7 +174,24 @@ const Auth = () => {
 
         {/* Form */}
         <div className="glass-card rounded-2xl p-6 relative overflow-hidden">
-          <h2 className="text-xl font-display font-semibold text-foreground mb-6 text-center">
+          {/* 1-Click Recruiter / Demo Access */}
+          <div className="mb-5 p-3.5 rounded-xl bg-primary/10 border border-primary/25 space-y-2.5">
+            <Button
+              type="button"
+              onClick={handleDemoAccess}
+              className="w-full gradient-primary text-primary-foreground font-semibold shadow-md hover:opacity-95"
+            >
+              <Sparkles className="h-4 w-4 mr-2" />
+              Accéder à la Démo Interactive (1 clic)
+            </Button>
+            <p className="text-[11px] text-center text-muted-foreground">
+              {isSupabaseConfigured
+                ? "Testez toutes les fonctionnalités immédiatement avec des données préremplies."
+                : "Mode Démo autonome activé — aucune configuration requise."}
+            </p>
+          </div>
+
+          <h2 className="text-xl font-display font-semibold text-foreground mb-5 text-center">
             {isForgotPassword ? "Mot de passe oublié" : isLogin ? "Se connecter" : "Créer un compte"}
           </h2>
 

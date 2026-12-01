@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
@@ -7,40 +6,33 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Plus, Search, Calendar, CreditCard, CheckCircle2 } from "lucide-react";
-import { useSubscriptions, useAddSubscription } from "@/hooks/useSubscriptions";
+import { Loader2, Plus, Search, Trash2 } from "lucide-react";
+import { useSubscriptions, useAddSubscription, useDeleteSubscription } from "@/hooks/useSubscriptions";
 import { useMembers } from "@/hooks/useMembers";
-import { format, addMonths, addYears } from "date-fns";
+import { formatDZD } from "@/lib/mock-data";
+import { generateInvoicePDF } from "@/lib/invoice";
+import {
+  PLAN_LABELS,
+  PLAN_PRICES,
+  SubscriptionPlan,
+  calculateSubscriptionEndDate,
+  getEffectiveSubscriptionStatus,
+} from "@/lib/subscription-utils";
+import { format } from "date-fns";
 import { toast } from "sonner";
-
-const planLabels: Record<string, string> = {
-  monthly: "Mensuel",
-  "3-months": "3 Mois",
-  "6-months": "6 Mois",
-  yearly: "Annuel"
-};
-
-const planPrices: Record<string, number> = {
-  monthly: 4000,
-  "3-months": 10000,
-  "6-months": 18000,
-  yearly: 30000
-};
-
-export const formatDZDFn = (amount: number) => `${amount.toLocaleString("fr-DZ")} DA`;
 
 const Subscriptions = () => {
   const { data: subscriptions = [], isLoading: loadingSubs } = useSubscriptions();
   const { data: members = [], isLoading: loadingMembers } = useMembers();
   const addSubscription = useAddSubscription();
+  const deleteSubscription = useDeleteSubscription();
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [showAddDialog, setShowAddDialog] = useState(false);
 
-  // Form State
   const [selectedMemberId, setSelectedMemberId] = useState("");
-  const [selectedPlan, setSelectedPlan] = useState<"monthly" | "3-months" | "6-months" | "yearly">("monthly");
+  const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan>("monthly");
   const [startDate, setStartDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [sessionsType, setSessionsType] = useState<"unlimited" | "limited">("unlimited");
   const [customSessions, setCustomSessions] = useState(12);
@@ -48,25 +40,16 @@ const Subscriptions = () => {
 
   const isLoading = loadingSubs || loadingMembers;
 
-  const calculateEndDate = (start: string, plan: "monthly" | "3-months" | "6-months" | "yearly") => {
-    const sDate = new Date(start);
-    if (isNaN(sDate.getTime())) return start;
-    if (plan === "monthly") return format(addMonths(sDate, 1), "yyyy-MM-dd");
-    if (plan === "3-months") return format(addMonths(sDate, 3), "yyyy-MM-dd");
-    if (plan === "6-months") return format(addMonths(sDate, 6), "yyyy-MM-dd");
-    if (plan === "yearly") return format(addYears(sDate, 1), "yyyy-MM-dd");
-    return start;
-  };
-
   const handleCreateSubscription = async () => {
     if (!selectedMemberId) {
       toast.error("Veuillez sélectionner un membre");
       return;
     }
 
-    const endDate = calculateEndDate(startDate, selectedPlan);
-    const price = planPrices[selectedPlan];
-    const totalSessions = sessionsType === "limited" ? customSessions : null;
+    const endDate = calculateSubscriptionEndDate(startDate, selectedPlan);
+    const price = PLAN_PRICES[selectedPlan];
+    const totalSessions = sessionsType === "limited" ? Math.max(1, Number(customSessions) || 12) : null;
+    const status = getEffectiveSubscriptionStatus({ end_date: endDate, total_sessions: totalSessions, used_sessions: 0 });
 
     try {
       await addSubscription.mutateAsync({
@@ -76,10 +59,21 @@ const Subscriptions = () => {
         end_date: endDate,
         price,
         total_sessions: totalSessions,
-        status: "active",
+        status,
         record_payment: true,
         payment_method: paymentMethod,
       });
+
+      if (localStorage.getItem("gympulse_pref_autoprint") === "true") {
+        const member = members.find(m => m.id === selectedMemberId);
+        generateInvoicePDF({
+          memberName: member?.name ?? "Membre",
+          date: startDate,
+          amount: price,
+          method: paymentMethod,
+          description: `Abonnement ${PLAN_LABELS[selectedPlan]}`,
+        });
+      }
 
       setShowAddDialog(false);
       setSelectedMemberId("");
@@ -96,11 +90,11 @@ const Subscriptions = () => {
     };
     return m[s] || "";
   };
-  const statusLabel = (s: string) => s === "active" ? "Actif" : s === "expiring" ? "Expire bientôt" : "Expiré";
+  const statusLabel = (s: string) => (s === "active" ? "Actif" : s === "expiring" ? "Expire bientôt" : "Expiré");
 
-  const plans = Object.entries(planPrices).map(([key, price]) => ({
+  const plans = (Object.entries(PLAN_PRICES) as [SubscriptionPlan, number][]).map(([key, price]) => ({
     key,
-    label: planLabels[key],
+    label: PLAN_LABELS[key],
     price,
     count: subscriptions.filter(s => s.plan === key).length,
   }));
@@ -108,19 +102,22 @@ const Subscriptions = () => {
   const filtered = subscriptions.filter(s => {
     const memberName = s.members?.name?.toLowerCase() || "";
     const matchesSearch = memberName.includes(search.toLowerCase());
-    const matchesStatus = statusFilter === "all" || s.status === statusFilter;
+    const liveStatus = getEffectiveSubscriptionStatus(s);
+    const matchesStatus = statusFilter === "all" || liveStatus === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
-  if (isLoading) return (
-    <div className="flex h-full w-full items-center justify-center p-6">
-      <Loader2 className="h-8 w-8 animate-spin text-primary" />
-    </div>
-  );
+  if (isLoading) {
+    return (
+      <div className="flex h-full w-full items-center justify-center p-6">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-display font-bold text-foreground">Abonnements</h1>
           <p className="text-muted-foreground text-sm mt-1">Gérer les plans, tarifs et renouvellements des membres</p>
@@ -145,7 +142,7 @@ const Subscriptions = () => {
                   <SelectContent>
                     {members.map(m => (
                       <SelectItem key={m.id} value={m.id}>
-                        {m.name} ({m.phone})
+                        {m.name} ({m.phone || m.email})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -154,7 +151,7 @@ const Subscriptions = () => {
 
               <div>
                 <Label className="text-xs text-muted-foreground">Formule</Label>
-                <Select value={selectedPlan} onValueChange={(v: any) => setSelectedPlan(v)}>
+                <Select value={selectedPlan} onValueChange={(v: SubscriptionPlan) => setSelectedPlan(v)}>
                   <SelectTrigger className="mt-1 bg-secondary/50">
                     <SelectValue />
                   </SelectTrigger>
@@ -180,7 +177,7 @@ const Subscriptions = () => {
                 <div>
                   <Label className="text-xs text-muted-foreground">Date d'expiration</Label>
                   <div className="mt-1 h-10 px-3 flex items-center rounded-md border border-border/50 bg-secondary/30 text-xs font-mono text-muted-foreground">
-                    {calculateEndDate(startDate, selectedPlan)}
+                    {calculateSubscriptionEndDate(startDate, selectedPlan)}
                   </div>
                 </div>
               </div>
@@ -188,7 +185,7 @@ const Subscriptions = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <Label className="text-xs text-muted-foreground">Séances</Label>
-                  <Select value={sessionsType} onValueChange={(v: any) => setSessionsType(v)}>
+                  <Select value={sessionsType} onValueChange={(v: "unlimited" | "limited") => setSessionsType(v)}>
                     <SelectTrigger className="mt-1 bg-secondary/50">
                       <SelectValue />
                     </SelectTrigger>
@@ -198,36 +195,36 @@ const Subscriptions = () => {
                     </SelectContent>
                   </Select>
                 </div>
-                {sessionsType === "limited" ? (
-                  <div>
-                    <Label className="text-xs text-muted-foreground">Nombre de séances</Label>
-                    <Input
-                      type="number"
-                      min={1}
-                      value={customSessions}
-                      onChange={e => setCustomSessions(Number(e.target.value))}
-                      className="mt-1 bg-secondary/50"
-                    />
-                  </div>
-                ) : (
-                  <div>
-                    <Label className="text-xs text-muted-foreground">Paiement</Label>
-                    <Select value={paymentMethod} onValueChange={(v: any) => setPaymentMethod(v)}>
-                      <SelectTrigger className="mt-1 bg-secondary/50">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="cash">Espèces</SelectItem>
-                        <SelectItem value="card">Carte bancaire</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                )}
+                <div>
+                  <Label className="text-xs text-muted-foreground">Paiement</Label>
+                  <Select value={paymentMethod} onValueChange={(v: "cash" | "card") => setPaymentMethod(v)}>
+                    <SelectTrigger className="mt-1 bg-secondary/50">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="cash">Espèces</SelectItem>
+                      <SelectItem value="card">Carte bancaire</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
+
+              {sessionsType === "limited" && (
+                <div>
+                  <Label className="text-xs text-muted-foreground">Nombre de séances incluses</Label>
+                  <Input
+                    type="number"
+                    min={1}
+                    value={customSessions}
+                    onChange={e => setCustomSessions(Number(e.target.value))}
+                    className="mt-1 bg-secondary/50"
+                  />
+                </div>
+              )}
 
               <div className="p-3 rounded-lg bg-primary/5 border border-primary/20 flex items-center justify-between text-sm">
                 <span className="text-muted-foreground font-medium">Montant à encaisser :</span>
-                <span className="text-base font-bold text-primary">{formatDZDFn(planPrices[selectedPlan])}</span>
+                <span className="text-base font-bold text-primary">{formatDZD(PLAN_PRICES[selectedPlan])}</span>
               </div>
 
               <Button
@@ -240,16 +237,16 @@ const Subscriptions = () => {
             </div>
           </DialogContent>
         </Dialog>
-      </motion.div>
+      </div>
 
       {/* Plan stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {plans.map((plan, i) => (
-          <motion.div key={plan.key} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.12 }} className="stat-card text-center">
+        {plans.map(plan => (
+          <div key={plan.key} className="stat-card text-center">
             <p className="text-sm text-muted-foreground">{plan.label}</p>
-            <p className="text-3xl font-display font-bold text-foreground mt-1">{formatDZDFn(plan.price)}</p>
+            <p className="text-3xl font-display font-bold text-foreground mt-1">{formatDZD(plan.price)}</p>
             <p className="text-xs text-primary mt-2 font-medium">{plan.count} abonnements</p>
-          </motion.div>
+          </div>
         ))}
       </div>
 
@@ -288,12 +285,14 @@ const Subscriptions = () => {
                 <th className="text-left p-4 font-medium">Période</th>
                 <th className="text-left p-4 font-medium">Séances</th>
                 <th className="text-left p-4 font-medium">Jours restants</th>
+                <th className="text-right p-4 font-medium">Actions</th>
               </tr>
             </thead>
             <tbody>
               {filtered.map(s => {
                 const end = new Date(s.end_date);
                 const daysLeft = Math.max(0, Math.ceil((end.getTime() - Date.now()) / 86400000));
+                const liveStatus = getEffectiveSubscriptionStatus(s);
                 const sessionPct = s.total_sessions ? Math.min(100, (s.used_sessions / s.total_sessions) * 100) : 0;
                 return (
                   <tr key={s.id} className="border-b border-border/30 hover:bg-secondary/20 transition-colors">
@@ -309,16 +308,16 @@ const Subscriptions = () => {
                       </div>
                     </td>
                     <td className="p-4">
-                      <span className="font-semibold text-foreground">{planLabels[s.plan] ?? s.plan}</span>
-                      <span className="block text-xs text-muted-foreground">{formatDZDFn(s.price)}</span>
+                      <span className="font-semibold text-foreground">{PLAN_LABELS[s.plan] ?? s.plan}</span>
+                      <span className="block text-xs text-muted-foreground">{formatDZD(s.price)}</span>
                     </td>
                     <td className="p-4">
-                      <Badge variant="outline" className={`${statusBadge(s.status)} text-xs`}>
-                        {statusLabel(s.status)}
+                      <Badge variant="outline" className={`${statusBadge(liveStatus)} text-xs`}>
+                        {statusLabel(liveStatus)}
                       </Badge>
                     </td>
                     <td className="p-4 text-muted-foreground text-xs font-mono">
-                      {s.start_date} <br/>→ {s.end_date}
+                      {s.start_date} <br />→ {s.end_date}
                     </td>
                     <td className="p-4 w-44">
                       {s.total_sessions ? (
@@ -338,12 +337,24 @@ const Subscriptions = () => {
                         {daysLeft === 0 ? "Expiré" : `${daysLeft} j`}
                       </span>
                     </td>
+                    <td className="p-4 text-right">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        onClick={() => deleteSubscription.mutate(s.id)}
+                        disabled={deleteSubscription.isPending}
+                        title="Supprimer l'abonnement"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </td>
                   </tr>
                 );
               })}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="text-center p-8 text-muted-foreground">
+                  <td colSpan={7} className="text-center p-8 text-muted-foreground">
                     Aucun abonnement trouvé
                   </td>
                 </tr>

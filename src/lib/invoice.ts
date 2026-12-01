@@ -1,5 +1,40 @@
 import logoUrl from "@/images/logo.jpg";
 
+interface GymInvoiceSettings {
+  gymName: string;
+  address: string;
+  city: string;
+  phone: string;
+  contactEmail: string;
+}
+
+const DEFAULT_GYM_SETTINGS: GymInvoiceSettings = {
+  gymName: "GymPulse",
+  address: "123 Avenue des Sports",
+  city: "Alger, Algérie",
+  phone: "+213 555 12 34 56",
+  contactEmail: "contact@gympulse.dz",
+};
+
+function getGymSettings(): GymInvoiceSettings {
+  try {
+    const raw = localStorage.getItem("gympulse_settings");
+    if (!raw) return DEFAULT_GYM_SETTINGS;
+    return { ...DEFAULT_GYM_SETTINGS, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_GYM_SETTINGS;
+  }
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export const generateInvoicePDF = (payment: {
   memberName: string;
   date: string;
@@ -9,6 +44,14 @@ export const generateInvoicePDF = (payment: {
 }) => {
   const invoiceNumber = `GP-${Date.now().toString().slice(-6)}`;
   const absoluteLogoUrl = new URL(logoUrl, window.location.origin).href;
+  const gym = getGymSettings();
+  const safeMemberName = escapeHtml(payment.memberName);
+  const safeDate = escapeHtml(payment.date);
+  const safeDescription = escapeHtml(payment.description);
+  const safeGymName = escapeHtml(gym.gymName);
+  const safeAddress = escapeHtml(`${gym.address}${gym.city ? `, ${gym.city}` : ""}`);
+  const safePhone = escapeHtml(gym.phone);
+  const safeEmail = escapeHtml(gym.contactEmail);
   
   const printContent = `
     <!DOCTYPE html>
@@ -267,12 +310,12 @@ export const generateInvoicePDF = (payment: {
             <div class="logo-icon">
               <img src="${absoluteLogoUrl}" alt="GymPulse Logo" />
             </div>
-            <div class="logo-text">Gym<span>Pulse</span></div>
+            <div class="logo-text">${safeGymName}</div>
           </div>
           <div class="company-info">
-            123 Avenue des Sports, Alger, Algérie<br/>
-            +213 555 12 34 56<br/>
-            contact@gympulse.dz
+            ${safeAddress}<br/>
+            ${safePhone}<br/>
+            ${safeEmail}
           </div>
         </div>
         <div class="invoice-meta">
@@ -286,17 +329,17 @@ export const generateInvoicePDF = (payment: {
       <div class="info-grid">
         <div class="info-block">
           <div class="info-label">Facturé à</div>
-          <div class="info-value-large">${payment.memberName}</div>
+          <div class="info-value-large">${safeMemberName}</div>
           <div style="color: #64748b; font-size: 12px; margin-top: 6px;">
             Membre Premium<br/>
-            Identifiant: MB-${payment.memberName.substring(0,2).toUpperCase()}${Date.now().toString().slice(-4)}
+            Identifiant: MB-${safeMemberName.substring(0,2).toUpperCase()}${Date.now().toString().slice(-4)}
           </div>
         </div>
         <div class="info-block">
           <div class="info-label">Détails du Paiement</div>
           <div class="info-row">
             <span>Date d'émission:</span>
-            <span>${payment.date}</span>
+            <span>${safeDate}</span>
           </div>
           <div class="info-row">
             <span>Méthode:</span>
@@ -320,8 +363,8 @@ export const generateInvoicePDF = (payment: {
           <tbody>
             <tr>
               <td>
-                <div style="font-weight: 700; color: #0f172a; margin-bottom: 4px;">${payment.description}</div>
-                <div style="font-size: 12px; color: #64748b;">Abonnement à la salle de sport GymPulse</div>
+                <div style="font-weight: 700; color: #0f172a; margin-bottom: 4px;">${safeDescription}</div>
+                <div style="font-size: 12px; color: #64748b;">Abonnement à la salle de sport ${safeGymName}</div>
               </td>
               <td class="td-amount">${payment.amount.toLocaleString('fr-DZ')} DA</td>
             </tr>

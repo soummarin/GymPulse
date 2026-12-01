@@ -2,7 +2,8 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { CalendarCheck, UserCheck, Loader2, QrCode, CheckCircle2, XCircle } from "lucide-react";
 import { useMembers, getMemberInsights } from "@/hooks/useMembers";
-import { useCheckIn, useAttendance } from "@/hooks/useAttendance";
+import { useCheckIn } from "@/hooks/useAttendance";
+import { getEffectiveSubscriptionStatus, getLatestSubscription } from "@/lib/subscription-utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -16,8 +17,9 @@ const Attendance = () => {
   const today = format(new Date(), "yyyy-MM-dd");
 
   const activeMembers = members.filter(m => {
-    const sub = m.subscriptions?.[0];
-    return sub?.status !== "expired";
+    const sub = getLatestSubscription(m.subscriptions);
+    if (!sub) return false;
+    return getEffectiveSubscriptionStatus(sub) !== "expired";
   });
 
   const todayAttendance = members.filter(m =>
@@ -37,8 +39,8 @@ const Attendance = () => {
       setCheckedInToday(prev => new Set(prev).add(id));
       setQrSuccess(name);
       setTimeout(() => setQrSuccess(null), 3000);
-    } catch (err: any) {
-      // Toast error is already handled in the mutation, just prevent crashing
+    } catch {
+      // Toast error is already handled in the mutation
     }
   };
 
@@ -51,18 +53,20 @@ const Attendance = () => {
     }
   };
 
-  if (isLoading) return (
-    <div className="flex h-full w-full items-center justify-center p-6">
-      <Loader2 className="h-8 w-8 animate-spin text-primary" />
-    </div>
-  );
+  if (isLoading) {
+    return (
+      <div className="flex h-full w-full items-center justify-center p-6">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
+      <div>
         <h1 className="text-2xl font-display font-bold text-foreground">Présence</h1>
         <p className="text-muted-foreground text-sm mt-1">Suivre les entrées quotidiennes</p>
-      </motion.div>
+      </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="stat-card">
@@ -80,7 +84,7 @@ const Attendance = () => {
       </div>
 
       {/* QR Simulation Panel */}
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="glass-card rounded-xl p-5">
+      <div className="glass-card rounded-xl p-5">
         <div className="flex items-center gap-2 mb-4">
           <QrCode className="h-5 w-5 text-primary" />
           <h3 className="font-display font-semibold text-foreground">Scan d'entrée (Simulation QR)</h3>
@@ -91,7 +95,7 @@ const Attendance = () => {
             <SelectContent>
               {activeMembers.map(m => {
                 const alreadyIn = checkedInToday.has(m.id) || m.attendance?.some(a => a.date === today);
-                const activeSub = m.subscriptions?.[0];
+                const activeSub = getLatestSubscription(m.subscriptions);
                 const noSessionsLeft = activeSub?.total_sessions ? (activeSub.used_sessions || 0) >= activeSub.total_sessions : false;
                 const isDisabled = alreadyIn || noSessionsLeft;
                 return (
@@ -119,7 +123,7 @@ const Attendance = () => {
             </motion.div>
           )}
         </AnimatePresence>
-      </motion.div>
+      </div>
 
       <div className="glass-card rounded-xl overflow-hidden">
         <div className="overflow-x-auto">
@@ -136,7 +140,7 @@ const Attendance = () => {
             <tbody>
               {activeMembers.map(m => {
                 const ins = getMemberInsights(m);
-                const activeSub = m.subscriptions?.[0];
+                const activeSub = getLatestSubscription(m.subscriptions);
                 const alreadyCheckedIn = checkedInToday.has(m.id) || m.attendance?.some(a => a.date === today);
                 const noSessionsLeft = activeSub?.total_sessions ? (activeSub.used_sessions || 0) >= activeSub.total_sessions : false;
                 return (

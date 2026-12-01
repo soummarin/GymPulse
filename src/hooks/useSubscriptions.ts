@@ -1,6 +1,12 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import {
+  isDemoMode,
+  demoGetSubscriptions,
+  demoAddSubscription,
+  demoDeleteSubscription,
+} from "@/lib/demo-store";
 
 export type SubscriptionWithMember = {
   id: string;
@@ -20,6 +26,7 @@ export const useSubscriptions = () => {
   return useQuery<SubscriptionWithMember[]>({
     queryKey: ["subscriptions-page"],
     queryFn: async () => {
+      if (isDemoMode()) return demoGetSubscriptions();
       const { data, error } = await supabase
         .from("subscriptions")
         .select("*, members(name, email)")
@@ -46,6 +53,7 @@ export const useAddSubscription = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (sub: NewSubscriptionData) => {
+      if (isDemoMode()) return demoAddSubscription(sub);
       const { data: subData, error: subError } = await supabase
         .from("subscriptions")
         .insert({
@@ -92,6 +100,27 @@ export const useAddSubscription = () => {
       queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
       queryClient.invalidateQueries({ queryKey: ["payments"] });
       toast.success("Abonnement activé avec succès !");
+    },
+    onError: (err: Error) => toast.error(`Erreur: ${err.message}`),
+  });
+};
+
+export const useDeleteSubscription = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      if (isDemoMode()) {
+        demoDeleteSubscription(id);
+        return;
+      }
+      const { error } = await supabase.from("subscriptions").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["subscriptions-page"] });
+      queryClient.invalidateQueries({ queryKey: ["members"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      toast.success("Abonnement supprimé.");
     },
     onError: (err: Error) => toast.error(`Erreur: ${err.message}`),
   });

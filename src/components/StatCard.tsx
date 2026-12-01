@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import { LucideIcon } from "lucide-react";
 
 interface StatCardProps {
@@ -10,14 +9,9 @@ interface StatCardProps {
   delay?: number;
 }
 
-export function StatCard({ title, value, change, changeType = "neutral", icon: Icon, delay = 0 }: StatCardProps) {
+export function StatCard({ title, value, change, changeType = "neutral", icon: Icon }: StatCardProps) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 15 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay }}
-      className="stat-card group"
-    >
+    <div className="stat-card group">
       <div className="flex items-start justify-between">
         <div>
           <p className="text-sm text-muted-foreground mb-1">{title}</p>
@@ -34,6 +28,6 @@ export function StatCard({ title, value, change, changeType = "neutral", icon: I
           <Icon className="h-5 w-5 text-primary" />
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }

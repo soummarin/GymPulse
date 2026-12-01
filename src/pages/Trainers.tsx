@@ -1,40 +1,65 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
-import { useTrainers, useAddTrainer } from "@/hooks/useTrainers";
+import { useTrainers, useAddTrainer, useUpdateTrainer, useDeleteTrainer, TrainerRow } from "@/hooks/useTrainers";
 import { useMembers } from "@/hooks/useMembers";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dumbbell, Users, Loader2, Plus, Mail, Phone } from "lucide-react";
+import { Dumbbell, Users, Loader2, Plus, Mail, Phone, Edit2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 const Trainers = () => {
   const { data: trainers = [], isLoading: loadingTrainers } = useTrainers();
   const { data: members = [], isLoading: loadingMembers } = useMembers();
   const addTrainer = useAddTrainer();
+  const updateTrainer = useUpdateTrainer();
+  const deleteTrainer = useDeleteTrainer();
+
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [newTrainer, setNewTrainer] = useState({ name: "", specialization: "", phone: "", email: "" });
+
+  const [editingTrainer, setEditingTrainer] = useState<TrainerRow | null>(null);
+  const [editForm, setEditForm] = useState({ name: "", specialization: "", phone: "", email: "" });
 
   const isLoading = loadingTrainers || loadingMembers;
 
   const handleAdd = async () => {
-    if (!newTrainer.name || !newTrainer.email) { toast.error("Nom et email requis"); return; }
+    if (!newTrainer.name || !newTrainer.email) {
+      toast.error("Nom et email requis");
+      return;
+    }
     await addTrainer.mutateAsync(newTrainer);
     setShowAddDialog(false);
     setNewTrainer({ name: "", specialization: "", phone: "", email: "" });
   };
 
-  if (isLoading) return (
-    <div className="flex h-full w-full items-center justify-center p-6">
-      <Loader2 className="h-8 w-8 animate-spin text-primary" />
-    </div>
-  );
+  const openEdit = (t: TrainerRow) => {
+    setEditingTrainer(t);
+    setEditForm({ name: t.name, specialization: t.specialization, phone: t.phone, email: t.email });
+  };
+
+  const handleUpdate = async () => {
+    if (!editingTrainer) return;
+    if (!editForm.name || !editForm.email) {
+      toast.error("Nom et email requis");
+      return;
+    }
+    await updateTrainer.mutateAsync({ id: editingTrainer.id, data: editForm });
+    setEditingTrainer(null);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex h-full w-full items-center justify-center p-6">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="flex items-center justify-between">
+      <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-display font-bold text-foreground">Coachs</h1>
           <p className="text-muted-foreground text-sm mt-1">{trainers.length} coachs enregistrés</p>
@@ -50,19 +75,19 @@ const Trainers = () => {
             <div className="grid grid-cols-2 gap-3 pt-2">
               <div className="col-span-2">
                 <Label className="text-muted-foreground text-xs">Nom complet</Label>
-                <Input placeholder="Ahmed Benali" value={newTrainer.name} onChange={e => setNewTrainer(p => ({...p, name: e.target.value}))} className="mt-1 bg-secondary/50" />
+                <Input placeholder="Ahmed Benali" value={newTrainer.name} onChange={e => setNewTrainer(p => ({ ...p, name: e.target.value }))} className="mt-1 bg-secondary/50" />
               </div>
               <div className="col-span-2">
                 <Label className="text-muted-foreground text-xs">Spécialisation</Label>
-                <Input placeholder="Musculation, HIIT, Yoga..." value={newTrainer.specialization} onChange={e => setNewTrainer(p => ({...p, specialization: e.target.value}))} className="mt-1 bg-secondary/50" />
+                <Input placeholder="Musculation, HIIT, Yoga..." value={newTrainer.specialization} onChange={e => setNewTrainer(p => ({ ...p, specialization: e.target.value }))} className="mt-1 bg-secondary/50" />
               </div>
               <div>
                 <Label className="text-muted-foreground text-xs">Email</Label>
-                <Input type="email" placeholder="coach@gym.dz" value={newTrainer.email} onChange={e => setNewTrainer(p => ({...p, email: e.target.value}))} className="mt-1 bg-secondary/50" />
+                <Input type="email" placeholder="coach@gym.dz" value={newTrainer.email} onChange={e => setNewTrainer(p => ({ ...p, email: e.target.value }))} className="mt-1 bg-secondary/50" />
               </div>
               <div>
                 <Label className="text-muted-foreground text-xs">Téléphone</Label>
-                <Input placeholder="+213 5XX XX XX XX" value={newTrainer.phone} onChange={e => setNewTrainer(p => ({...p, phone: e.target.value}))} className="mt-1 bg-secondary/50" />
+                <Input placeholder="+213 5XX XX XX XX" value={newTrainer.phone} onChange={e => setNewTrainer(p => ({ ...p, phone: e.target.value }))} className="mt-1 bg-secondary/50" />
               </div>
             </div>
             <Button className="gradient-primary text-primary-foreground mt-2 w-full" onClick={handleAdd} disabled={addTrainer.isPending}>
@@ -70,7 +95,35 @@ const Trainers = () => {
             </Button>
           </DialogContent>
         </Dialog>
-      </motion.div>
+      </div>
+
+      {/* Edit Trainer Dialog */}
+      <Dialog open={!!editingTrainer} onOpenChange={(open) => !open && setEditingTrainer(null)}>
+        <DialogContent className="bg-card border-border">
+          <DialogHeader><DialogTitle className="font-display">Modifier le coach</DialogTitle></DialogHeader>
+          <div className="grid grid-cols-2 gap-3 pt-2">
+            <div className="col-span-2">
+              <Label className="text-muted-foreground text-xs">Nom complet</Label>
+              <Input value={editForm.name} onChange={e => setEditForm(p => ({ ...p, name: e.target.value }))} className="mt-1 bg-secondary/50" />
+            </div>
+            <div className="col-span-2">
+              <Label className="text-muted-foreground text-xs">Spécialisation</Label>
+              <Input value={editForm.specialization} onChange={e => setEditForm(p => ({ ...p, specialization: e.target.value }))} className="mt-1 bg-secondary/50" />
+            </div>
+            <div>
+              <Label className="text-muted-foreground text-xs">Email</Label>
+              <Input type="email" value={editForm.email} onChange={e => setEditForm(p => ({ ...p, email: e.target.value }))} className="mt-1 bg-secondary/50" />
+            </div>
+            <div>
+              <Label className="text-muted-foreground text-xs">Téléphone</Label>
+              <Input value={editForm.phone} onChange={e => setEditForm(p => ({ ...p, phone: e.target.value }))} className="mt-1 bg-secondary/50" />
+            </div>
+          </div>
+          <Button className="gradient-primary text-primary-foreground mt-2 w-full" onClick={handleUpdate} disabled={updateTrainer.isPending}>
+            {updateTrainer.isPending ? "Mise à jour..." : "Enregistrer"}
+          </Button>
+        </DialogContent>
+      </Dialog>
 
       {trainers.length === 0 && (
         <div className="glass-card rounded-xl p-8 text-center">
@@ -83,15 +136,12 @@ const Trainers = () => {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {trainers.map((t, i) => {
+        {trainers.map(t => {
           const assignedMembers = members.filter(m => m.trainer_id === t.id);
           return (
-            <motion.div
+            <div
               key={t.id}
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.15 }}
-              className="glass-card rounded-xl p-5 space-y-4 hover:border-primary/30 transition-all duration-300"
+              className="glass-card rounded-xl p-5 space-y-4 hover:border-primary/30 transition-all duration-200"
             >
               <div className="flex items-center gap-3">
                 <div className="h-12 w-12 rounded-full gradient-primary flex items-center justify-center text-primary-foreground font-bold text-lg glow-primary shrink-0">
@@ -100,6 +150,21 @@ const Trainers = () => {
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold text-foreground truncate">{t.name}</p>
                   <p className="text-xs text-muted-foreground truncate">{t.specialization || "Général"}</p>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-foreground" onClick={() => openEdit(t)} title="Modifier">
+                    <Edit2 className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                    onClick={() => deleteTrainer.mutate(t.id)}
+                    disabled={deleteTrainer.isPending}
+                    title="Supprimer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
                 </div>
               </div>
 
@@ -137,7 +202,7 @@ const Trainers = () => {
                   {assignedMembers.length === 0 && <span className="text-xs text-muted-foreground">Aucun membre assigné</span>}
                 </div>
               </div>
-            </motion.div>
+            </div>
           );
         })}
       </div>

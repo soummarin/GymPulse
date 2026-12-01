@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
+import { BrowserRouter, Route, Routes, Navigate, Outlet } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
@@ -22,15 +22,15 @@ import NotFound from "./pages/NotFound";
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: false, // Prevents hanging on missing tables
-      refetchOnWindowFocus: false, // Prevents sudden refetch flickers
-      staleTime: 1000 * 60 * 5, // 5 minutes cache: instant page transitions without loading spinners
-      gcTime: 1000 * 60 * 30, // 30 minutes garbage collection retention
+      retry: false,
+      refetchOnWindowFocus: false,
+      staleTime: 1000 * 60 * 5,
+      gcTime: 1000 * 60 * 30,
     },
   },
 });
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
+function ProtectedLayout() {
   const { user, loading } = useAuth();
   if (loading) {
     return (
@@ -40,7 +40,11 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
     );
   }
   if (!user) return <Navigate to="/auth" replace />;
-  return <>{children}</>;
+  return (
+    <AppLayout>
+      <Outlet />
+    </AppLayout>
+  );
 }
 
 function AuthRoute({ children }: { children: React.ReactNode }) {
@@ -53,16 +57,18 @@ function AuthRoute({ children }: { children: React.ReactNode }) {
 const AppRoutes = () => (
   <Routes>
     <Route path="/auth" element={<AuthRoute><Auth /></AuthRoute>} />
-    <Route path="/" element={<ProtectedRoute><AppLayout><Dashboard /></AppLayout></ProtectedRoute>} />
-    <Route path="/members" element={<ProtectedRoute><AppLayout><Members /></AppLayout></ProtectedRoute>} />
-    <Route path="/members/:id" element={<ProtectedRoute><AppLayout><MemberDetail /></AppLayout></ProtectedRoute>} />
-    <Route path="/subscriptions" element={<ProtectedRoute><AppLayout><Subscriptions /></AppLayout></ProtectedRoute>} />
-    <Route path="/attendance" element={<ProtectedRoute><AppLayout><Attendance /></AppLayout></ProtectedRoute>} />
-    <Route path="/payments" element={<ProtectedRoute><AppLayout><Payments /></AppLayout></ProtectedRoute>} />
-    <Route path="/trainers" element={<ProtectedRoute><AppLayout><Trainers /></AppLayout></ProtectedRoute>} />
-    <Route path="/notifications" element={<ProtectedRoute><AppLayout><Notifications /></AppLayout></ProtectedRoute>} />
-    <Route path="/classes" element={<ProtectedRoute><AppLayout><Classes /></AppLayout></ProtectedRoute>} />
-    <Route path="/profile" element={<ProtectedRoute><AppLayout><Profile /></AppLayout></ProtectedRoute>} />
+    <Route element={<ProtectedLayout />}>
+      <Route path="/" element={<Dashboard />} />
+      <Route path="/members" element={<Members />} />
+      <Route path="/members/:id" element={<MemberDetail />} />
+      <Route path="/subscriptions" element={<Subscriptions />} />
+      <Route path="/attendance" element={<Attendance />} />
+      <Route path="/payments" element={<Payments />} />
+      <Route path="/trainers" element={<Trainers />} />
+      <Route path="/notifications" element={<Notifications />} />
+      <Route path="/classes" element={<Classes />} />
+      <Route path="/profile" element={<Profile />} />
+    </Route>
     <Route path="*" element={<NotFound />} />
   </Routes>
 );

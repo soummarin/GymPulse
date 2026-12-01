@@ -1,6 +1,16 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { getLatestSubscription } from "@/lib/subscription-utils";
+import {
+  isDemoMode,
+  demoGetMembers,
+  demoGetMember,
+  demoAddMember,
+  demoDeleteMember,
+  demoUpdateMember,
+  demoAddWeightEntry,
+} from "@/lib/demo-store";
 
 export type MemberRow = {
   id: string;
@@ -63,6 +73,7 @@ export const useMembers = () => {
   return useQuery<MemberWithRelations[]>({
     queryKey: ["members"],
     queryFn: async () => {
+      if (isDemoMode()) return demoGetMembers();
       const { data, error } = await supabase
         .from("members")
         .select(`
@@ -83,6 +94,7 @@ export const useMember = (id: string) => {
   return useQuery<MemberWithRelations | null>({
     queryKey: ["member", id],
     queryFn: async () => {
+      if (isDemoMode()) return demoGetMember(id);
       const { data, error } = await supabase
         .from("members")
         .select(`
@@ -116,12 +128,14 @@ export const useAddMember = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (member: NewMember) => {
+      if (isDemoMode()) return demoAddMember(member);
       const { data, error } = await supabase.from("members").insert(member).select().single();
       if (error) throw error;
       return data as MemberRow;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["members"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
       toast.success("Membre ajouté avec succès !");
     },
     onError: (err: Error) => toast.error(`Erreur: ${err.message}`),
@@ -132,11 +146,19 @@ export const useDeleteMember = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
+      if (isDemoMode()) {
+        demoDeleteMember(id);
+        return;
+      }
       const { error } = await supabase.from("members").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["members"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["subscriptions-page"] });
+      queryClient.invalidateQueries({ queryKey: ["payments"] });
+      queryClient.invalidateQueries({ queryKey: ["attendance"] });
       toast.success("Membre supprimé.");
     },
     onError: (err: Error) => toast.error(`Erreur: ${err.message}`),
@@ -147,6 +169,10 @@ export const useUpdateMember = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<NewMember> }) => {
+      if (isDemoMode()) {
+        demoUpdateMember(id, data);
+        return;
+      }
       const { error } = await supabase.from("members").update(data).eq("id", id);
       if (error) throw error;
     },
@@ -163,6 +189,10 @@ export const useAddWeightEntry = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ memberId, weight, date }: { memberId: string; weight: number; date: string }) => {
+      if (isDemoMode()) {
+        demoAddWeightEntry(memberId, weight, date);
+        return;
+      }
       const { error } = await supabase.from("weight_history").insert({
         member_id: memberId,
         weight,
@@ -219,7 +249,7 @@ export const getMemberInsights = (member: MemberWithRelations) => {
     message = "Ce membre risque d'abandonner ⚠️";
   }
 
-  const activeSub = member.subscriptions?.[0];
+  const activeSub = getLatestSubscription(member.subscriptions);
   const daysRemaining = activeSub
     ? Math.max(0, Math.ceil((new Date(activeSub.end_date).getTime() - now.getTime()) / 86400000))
     : 0;

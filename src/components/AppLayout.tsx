@@ -1,17 +1,20 @@
+import { useEffect, useState } from "react";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useLocation, Link } from "react-router-dom";
-import { AnimatePresence, motion } from "framer-motion";
-import { Bell, ChevronRight, User } from "lucide-react";
+import { Bell, ChevronRight, RotateCcw, Sparkles } from "lucide-react";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useAuth } from "@/hooks/useAuth";
+import { useQueryClient } from "@tanstack/react-query";
+import { resetDemoDatabase } from "@/lib/demo-store";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
 
 function AnimatedBackground() {
   return (
     <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
-      {/* Blob 1 — top right purple */}
       <div
         className="absolute rounded-full blur-3xl opacity-[0.07] animate-float-slow"
         style={{
@@ -22,7 +25,6 @@ function AnimatedBackground() {
           background: "radial-gradient(circle, hsl(271 80% 64%), hsl(250 80% 55%))",
         }}
       />
-      {/* Blob 2 — bottom left blue */}
       <div
         className="absolute rounded-full blur-3xl opacity-[0.06] animate-float-medium"
         style={{
@@ -33,7 +35,6 @@ function AnimatedBackground() {
           background: "radial-gradient(circle, hsl(217 91% 55%), hsl(200 90% 48%))",
         }}
       />
-      {/* Blob 3 — center indigo */}
       <div
         className="absolute rounded-full blur-3xl opacity-[0.04] animate-float-fast"
         style={{
@@ -65,7 +66,25 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const { data: notifications = [] } = useNotifications();
   const unreadCount = notifications.filter(n => !n.read).length;
-  const { user } = useAuth();
+  const { user, isDemo } = useAuth();
+  const queryClient = useQueryClient();
+  const [adminNameOverride, setAdminNameOverride] = useState<string | null>(() =>
+    localStorage.getItem("gympulse_admin_name")
+  );
+
+  const handleResetDemo = () => {
+    resetDemoDatabase();
+    queryClient.invalidateQueries();
+    toast.success("Données de démonstration réinitialisées !");
+  };
+
+  useEffect(() => {
+    const syncName = () => {
+      setAdminNameOverride(localStorage.getItem("gympulse_admin_name"));
+    };
+    window.addEventListener("gympulse:profile-updated", syncName);
+    return () => window.removeEventListener("gympulse:profile-updated", syncName);
+  }, []);
 
   const getPageMeta = () => {
     if (pageTitles[location.pathname]) {
@@ -78,7 +97,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   };
 
   const currentMeta = getPageMeta();
-  const userDisplayName = user?.user_metadata?.full_name || user?.email?.split("@")[0] || "Admin";
+  const userDisplayName =
+    adminNameOverride ||
+    user?.user_metadata?.full_name ||
+    user?.email?.split("@")[0] ||
+    "Admin";
 
   return (
     <SidebarProvider>
@@ -106,6 +129,23 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
 
             <div className="flex items-center gap-2">
+              {isDemo && (
+                <div className="hidden md:flex items-center gap-1.5 mr-1">
+                  <Badge variant="outline" className="bg-primary/10 text-primary border-primary/25 text-[11px] font-medium">
+                    <Sparkles className="h-3 w-3 mr-1" /> Mode Démo
+                  </Badge>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 text-muted-foreground hover:text-primary"
+                    onClick={handleResetDemo}
+                    title="Réinitialiser les données de démo"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              )}
+
               <Link to="/notifications">
                 <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground">
                   <Bell className="h-4 w-4" />
@@ -135,18 +175,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
           </header>
           <main className="flex-1 overflow-auto scrollbar-thin">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={location.pathname}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.12, ease: "easeOut" }}
-                className="h-full"
-              >
-                {children}
-              </motion.div>
-            </AnimatePresence>
+            {children}
           </main>
         </div>
       </div>

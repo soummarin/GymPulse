@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { toast } from "sonner";
+import { isDemoMode, demoGetAttendance, demoCheckIn } from "@/lib/demo-store";
 
 export type AttendanceWithMember = {
   id: string;
@@ -16,6 +17,7 @@ export const useAttendance = (dateFilter?: string) => {
   return useQuery<AttendanceWithMember[]>({
     queryKey: ["attendance", dateFilter],
     queryFn: async () => {
+      if (isDemoMode()) return demoGetAttendance(dateFilter);
       let query = supabase
         .from("attendance")
         .select("*, members(name)")
@@ -35,23 +37,26 @@ export const useCheckIn = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ memberId }: { memberId: string }) => {
+      if (isDemoMode()) {
+        demoCheckIn(memberId);
+        return;
+      }
       const today = format(new Date(), "yyyy-MM-dd");
       const now = format(new Date(), "HH:mm");
-      
-      // 1. Enregistrer la présence
+
       const { error: attError } = await supabase
         .from("attendance")
         .insert({ member_id: memberId, date: today, check_in: now });
       if (attError) throw attError;
 
-      // 2. Décrémenter les séances (Incrémenter used_sessions)
       const { data: sub } = await supabase
         .from("subscriptions")
         .select("id, used_sessions")
         .eq("member_id", memberId)
-        .eq("status", "active")
+        .in("status", ["active", "expiring"])
+        .order("end_date", { ascending: false })
         .limit(1)
-        .single();
+        .maybeSingle();
 
       if (sub) {
         await supabase
@@ -63,6 +68,8 @@ export const useCheckIn = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["attendance"] });
       queryClient.invalidateQueries({ queryKey: ["members"] });
+      queryClient.invalidateQueries({ queryKey: ["subscriptions-page"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
       toast.success("Présence enregistrée !");
     },
     onError: (err: Error) => toast.error(`Erreur: ${err.message}`),

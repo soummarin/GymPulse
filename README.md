@@ -198,19 +198,25 @@ cd GymPulse
 npm install
 ```
 
-### 3. Configurer l'environnement Supabase
-Créez un fichier `.env` à la racine du projet :
+### 3. Mode Démo Interactive (Zéro configuration) & Déploiement
+
+L'application fonctionne **immédiatement sans backend obligatoire** grâce au **Mode Démo autonome** (`localStorage`), idéal pour un portfolio / CV déployé sur **Vercel** ou **Netlify** :
+
+- Sur l'écran de connexion, cliquez sur **"Accéder à la Démo Interactive (1 clic)"** pour entrer instantanément avec un jeu complet de membres, coachs, abonnements, paiements, présences et graphiques.
+- Astuce recruteur : ajouter `?demo=true` à l'URL (`https://votre-site.vercel.app/?demo=true`) connecte directement sur le Tableau de bord.
+- Toutes les actions CRUD (ajout/modification/suppression, pointage QR, factures PDF, changement de profil) fonctionnent en direct et peuvent être réinitialisées en 1 clic depuis l'en-tête ou le profil.
+- Les fichiers [`vercel.json`](vercel.json) et [`public/_redirects`](public/_redirects) sont déjà inclus pour un déploiement SPA sans erreur 404.
+
+### 4. Configurer Supabase *(Optionnel — pour la persistance PostgreSQL)*
+Si vous souhaitez connecter votre propre base PostgreSQL Supabase, créez un fichier `.env` à partir de [`.env.example`](.env.example) :
 ```env
 VITE_SUPABASE_URL="https://votre-projet.supabase.co"
 VITE_SUPABASE_PUBLISHABLE_KEY="votre_cle_publique_anon"
 ```
 
-### 4. Configurer la base de données PostgreSQL
-Dans l'interface Supabase (**SQL Editor**) :
+Puis dans l'interface Supabase (**SQL Editor**) :
 1. Exécutez le script [`supabase/schema.sql`](supabase/schema.sql) pour créer les tables, énumérations et politiques RLS.
-2. *(Optionnel)* Exécutez [`supabase/seed.sql`](supabase/seed.sql) pour charger le jeu de données de test complet (coachs, membres, présences, factures).
-
-> 💡 **Astuce** : Vous pouvez également initialiser les données directement depuis l'interface en cliquant sur le bouton **"Charger données de démonstration"** sur le Tableau de bord !
+2. *(Optionnel)* Exécutez [`supabase/seed.sql`](supabase/seed.sql) pour charger le jeu de données de test complet.
 
 ### 5. Lancer le serveur de développement
 ```bash

@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
 import {
   ArrowLeft,
   Edit2,
@@ -24,6 +23,13 @@ import {
 import { useMember, getMemberInsights, useUpdateMember, useDeleteMember, useAddWeightEntry } from "@/hooks/useMembers";
 import { useTrainers } from "@/hooks/useTrainers";
 import { useAddSubscription } from "@/hooks/useSubscriptions";
+import {
+  PLAN_PRICES,
+  SubscriptionPlan,
+  calculateSubscriptionEndDate,
+  getEffectiveSubscriptionStatus,
+  getLatestSubscription,
+} from "@/lib/subscription-utils";
 import { MemberInsightsPanel } from "@/components/MemberInsightsPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,7 +41,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { generateInvoicePDF } from "@/lib/invoice";
-import { format, addMonths, addYears } from "date-fns";
+import { format } from "date-fns";
 import { toast } from "sonner";
 
 const MemberDetail = () => {
@@ -77,7 +83,8 @@ const MemberDetail = () => {
   );
 
   const insights = getMemberInsights(member);
-  const activeSub = member.subscriptions?.[0];
+  const activeSub = getLatestSubscription(member.subscriptions);
+  const activeSubStatus = activeSub ? getEffectiveSubscriptionStatus(activeSub) : undefined;
   const trainer = trainers.find(t => t.id === member.trainer_id);
 
   const statusBadge = (s: string) => {
@@ -113,27 +120,15 @@ const MemberDetail = () => {
     setNewWeight("");
   };
 
-  const planPrices: Record<string, number> = {
-    monthly: 4000,
-    "3-months": 10000,
-    "6-months": 18000,
-    yearly: 30000,
-  };
-
   const handleRenewSubscription = async () => {
-    const sDate = new Date(renewStartDate);
-    let endDate = renewStartDate;
-    if (renewPlan === "monthly") endDate = format(addMonths(sDate, 1), "yyyy-MM-dd");
-    if (renewPlan === "3-months") endDate = format(addMonths(sDate, 3), "yyyy-MM-dd");
-    if (renewPlan === "6-months") endDate = format(addMonths(sDate, 6), "yyyy-MM-dd");
-    if (renewPlan === "yearly") endDate = format(addYears(sDate, 1), "yyyy-MM-dd");
+    const endDate = calculateSubscriptionEndDate(renewStartDate, renewPlan);
 
     await addSubscription.mutateAsync({
       member_id: member.id,
       plan: renewPlan,
       start_date: renewStartDate,
       end_date: endDate,
-      price: planPrices[renewPlan],
+      price: PLAN_PRICES[renewPlan],
       total_sessions: null,
       status: "active",
       record_payment: true,
@@ -160,7 +155,7 @@ const MemberDetail = () => {
 
   return (
     <div className="p-6 space-y-6 max-w-6xl mx-auto">
-      <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-wrap items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <Button variant="ghost" size="icon" onClick={() => navigate("/members")}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
@@ -170,7 +165,7 @@ const MemberDetail = () => {
         <div className="flex-1 min-w-[200px]">
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-display font-bold text-foreground">{member.name}</h1>
-            {activeSub && <Badge variant="outline" className={`${statusBadge(activeSub.status)}`}>{activeSub.status}</Badge>}
+            {activeSubStatus && <Badge variant="outline" className={`${statusBadge(activeSubStatus)}`}>{activeSubStatus === "active" ? "Actif" : activeSubStatus === "expiring" ? "Expire bientôt" : "Expiré"}</Badge>}
           </div>
           <p className="text-sm text-muted-foreground">
             Membre depuis {member.join_date} · {trainer ? `Coach : ${trainer.name}` : "Aucun coach attitré"}
@@ -212,11 +207,11 @@ const MemberDetail = () => {
             </AlertDialog>
           )}
         </div>
-      </motion.div>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="glass-card rounded-xl p-5 border border-border/50">
+          <div className="glass-card rounded-xl p-5 border border-border/50">
             <h3 className="font-display font-semibold text-foreground mb-4">Informations personnelles</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -236,7 +231,7 @@ const MemberDetail = () => {
                 {editing ? <Input value={editData.fitness_goal} onChange={e => setEditData({ ...editData, fitness_goal: e.target.value })} className="mt-1 bg-secondary/50" /> : <p className="text-foreground mt-1 text-sm font-medium">{member.fitness_goal}</p>}
               </div>
             </div>
-          </motion.div>
+          </div>
 
           <Tabs defaultValue="attendance" className="space-y-4">
             <TabsList className="bg-secondary/50 border border-border/50">
@@ -437,7 +432,7 @@ const MemberDetail = () => {
                   <div className="space-y-3 pt-2">
                     <div>
                       <Label className="text-xs text-muted-foreground">Formule</Label>
-                      <Select value={renewPlan} onValueChange={(v: any) => setRenewPlan(v)}>
+                      <Select value={renewPlan} onValueChange={(v: SubscriptionPlan) => setRenewPlan(v)}>
                         <SelectTrigger className="mt-1 bg-secondary/50"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="monthly">Mensuel (4 000 DA)</SelectItem>
@@ -458,7 +453,7 @@ const MemberDetail = () => {
                     </div>
                     <div>
                       <Label className="text-xs text-muted-foreground">Moyen de paiement</Label>
-                      <Select value={renewPaymentMethod} onValueChange={(v: any) => setRenewPaymentMethod(v)}>
+                      <Select value={renewPaymentMethod} onValueChange={(v: "cash" | "card") => setRenewPaymentMethod(v)}>
                         <SelectTrigger className="mt-1 bg-secondary/50"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="cash">Espèces</SelectItem>

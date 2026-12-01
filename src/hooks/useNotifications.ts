@@ -1,5 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  isDemoMode,
+  demoGetNotifications,
+  demoMarkNotificationRead,
+  demoMarkAllRead,
+} from "@/lib/demo-store";
 
 export type NotificationRow = {
   id: string;
@@ -14,6 +20,7 @@ export const useNotifications = () => {
   return useQuery<NotificationRow[]>({
     queryKey: ["notifications"],
     queryFn: async () => {
+      if (isDemoMode()) return demoGetNotifications();
       const { data, error } = await supabase
         .from("notifications")
         .select("*")
@@ -28,6 +35,10 @@ export const useMarkNotificationRead = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
+      if (isDemoMode()) {
+        demoMarkNotificationRead(id);
+        return;
+      }
       const { error } = await supabase
         .from("notifications")
         .update({ read: true })
@@ -36,6 +47,7 @@ export const useMarkNotificationRead = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
     },
   });
 };
@@ -44,6 +56,10 @@ export const useMarkAllRead = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
+      if (isDemoMode()) {
+        demoMarkAllRead();
+        return;
+      }
       const { error } = await supabase
         .from("notifications")
         .update({ read: true })
@@ -52,6 +68,7 @@ export const useMarkAllRead = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
     },
   });
 };

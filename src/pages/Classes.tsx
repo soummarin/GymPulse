@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Calendar, Clock, MapPin, User, Plus, Search, Check, AlertCircle, Filter } from "lucide-react";
+import { Calendar, Clock, MapPin, User, Plus, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,6 +18,7 @@ interface ClassItem {
   time: string;
   capacity: number;
   enrolled: number;
+  enrolledMembers?: { id: string; name: string }[];
   room: string;
   color: string;
   category: string;
@@ -138,9 +138,16 @@ const Classes = () => {
     }
 
     const member = members.find(m => m.id === enrollingMemberId);
+    const alreadyEnrolled = enrollDialogClass.enrolledMembers?.some(m => m.id === enrollingMemberId);
+    if (alreadyEnrolled) {
+      toast.error(`${member?.name ?? "Ce membre"} est déjà inscrit(e) à cette séance.`);
+      return;
+    }
+
     setClassesList(prev => prev.map(c => {
       if (c.id === enrollDialogClass.id) {
-        return { ...c, enrolled: c.enrolled + 1 };
+        const updatedList = [...(c.enrolledMembers || []), { id: enrollingMemberId, name: member?.name ?? "Membre" }];
+        return { ...c, enrolled: c.enrolled + 1, enrolledMembers: updatedList };
       }
       return c;
     }));
@@ -148,6 +155,25 @@ const Classes = () => {
     toast.success(`${member?.name ?? "Membre"} inscrit(e) à ${enrollDialogClass.title} !`);
     setEnrollDialogClass(null);
     setEnrollingMemberId("");
+  };
+
+  const handleUnenrollMember = (classId: string, memberId: string) => {
+    setClassesList(prev => prev.map(c => {
+      if (c.id === classId) {
+        return {
+          ...c,
+          enrolled: Math.max(0, c.enrolled - 1),
+          enrolledMembers: (c.enrolledMembers || []).filter(m => m.id !== memberId),
+        };
+      }
+      return c;
+    }));
+    toast.success("Inscription retirée.");
+  };
+
+  const handleDeleteClass = (cls: ClassItem) => {
+    setClassesList(prev => prev.filter(c => c.id !== cls.id));
+    toast.success(`Séance "${cls.title}" supprimée.`);
   };
 
   // Filter classes by Day + Search + Category
@@ -316,17 +342,14 @@ const Classes = () => {
 
       {/* Classes Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {filteredClasses.map((cls, idx) => {
+        {filteredClasses.map((cls) => {
           const isFull = cls.enrolled >= cls.capacity;
           const availableSlots = Math.max(0, cls.capacity - cls.enrolled);
 
           return (
-            <motion.div
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.15 }}
+            <div
               key={cls.id}
-              className={`p-5 rounded-2xl border ${cls.color} bg-background/50 backdrop-blur-md relative overflow-hidden group hover:scale-[1.01] transition-all duration-300 flex flex-col justify-between`}
+              className={`p-5 rounded-2xl border ${cls.color} bg-background/50 backdrop-blur-md relative overflow-hidden group hover:scale-[1.01] transition-all duration-200 flex flex-col justify-between`}
             >
               <div>
                 <div className="flex justify-between items-start mb-3">
@@ -342,8 +365,19 @@ const Classes = () => {
                       {cls.instructor}
                     </div>
                   </div>
-                  <div className={`px-2.5 py-1 rounded-md text-xs font-bold tracking-tight ${isFull ? 'bg-destructive/10 text-destructive border border-destructive/20' : 'bg-primary/10 text-primary border border-primary/20'}`}>
-                    {isFull ? 'COMPLET' : `${availableSlots} PLACES`}
+                  <div className="flex items-center gap-1.5">
+                    <div className={`px-2.5 py-1 rounded-md text-xs font-bold tracking-tight ${isFull ? 'bg-destructive/10 text-destructive border border-destructive/20' : 'bg-primary/10 text-primary border border-primary/20'}`}>
+                      {isFull ? 'COMPLET' : `${availableSlots} PLACES`}
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      onClick={() => handleDeleteClass(cls)}
+                      title="Supprimer cette séance"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
                   </div>
                 </div>
 
@@ -357,6 +391,27 @@ const Classes = () => {
                     <span>{cls.room}</span>
                   </div>
                 </div>
+
+                {cls.enrolledMembers && cls.enrolledMembers.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-3">
+                    {cls.enrolledMembers.map(em => (
+                      <span
+                        key={em.id}
+                        className="inline-flex items-center gap-1 text-[11px] bg-secondary/70 text-foreground px-2 py-0.5 rounded-full"
+                      >
+                        {em.name.split(" ")[0]}
+                        <button
+                          type="button"
+                          onClick={() => handleUnenrollMember(cls.id, em.id)}
+                          className="text-muted-foreground hover:text-destructive"
+                          title="Désinscrire"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="mt-5 pt-4 border-t border-border/40">
@@ -366,7 +421,7 @@ const Classes = () => {
                 </div>
                 <div className="w-full bg-secondary rounded-full h-1.5 overflow-hidden mb-3">
                   <div 
-                    className={`h-full rounded-full transition-all duration-500 ${isFull ? 'bg-destructive' : 'bg-primary'}`} 
+                    className={`h-full rounded-full transition-all duration-300 ${isFull ? 'bg-destructive' : 'bg-primary'}`} 
                     style={{ width: `${Math.min(100, (cls.enrolled / cls.capacity) * 100)}%` }}
                   />
                 </div>
@@ -381,7 +436,7 @@ const Classes = () => {
                   {isFull ? "Complet" : "Inscrire un membre"}
                 </Button>
               </div>
-            </motion.div>
+            </div>
           );
         })}
       </div>

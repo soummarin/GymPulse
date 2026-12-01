@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
 import { Users, CreditCard, Wallet, CalendarCheck, TrendingUp, Loader2, Sparkles, RefreshCw } from "lucide-react";
 import { StatCard } from "@/components/StatCard";
 import { useDashboardStats } from "@/hooks/useDashboardStats";
@@ -73,7 +72,7 @@ const Dashboard = () => {
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-display font-bold text-foreground">Tableau de bord</h1>
           <p className="text-muted-foreground text-sm mt-1">Aperçu en temps réel des performances de votre salle de sport.</p>
@@ -89,14 +88,10 @@ const Dashboard = () => {
             Charger données de démonstration
           </Button>
         )}
-      </motion.div>
+      </div>
 
       {totalMembers === 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="p-4 rounded-xl bg-primary/10 border border-primary/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
-        >
+        <div className="p-4 rounded-xl bg-primary/10 border border-primary/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Sparkles className="h-5 w-5 text-primary shrink-0" />
             <div>
@@ -107,18 +102,18 @@ const Dashboard = () => {
           <Button size="sm" className="gradient-primary text-primary-foreground whitespace-nowrap" onClick={handleSeed} disabled={seeding}>
             {seeding ? "Génération..." : "Générer les données"}
           </Button>
-        </motion.div>
+        </div>
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard title="Total Membres" value={totalMembers} change="En direct" changeType="neutral" icon={Users} delay={0} />
-        <StatCard title="Abonnements Actifs" value={activeMembers} change={`${totalMembers - activeMembers} inactifs`} changeType="neutral" icon={CreditCard} delay={0} />
-        <StatCard title="Revenu Mensuel" value={formatDZD(Math.round(totalRevenue))} change="Revenu total généré" changeType="positive" icon={Wallet} delay={0} />
-        <StatCard title="Présence Aujourd'hui" value={todayAttendance} change={`${totalMembers} membres total`} changeType="neutral" icon={CalendarCheck} delay={0} />
+        <StatCard title="Total Membres" value={totalMembers} change="En direct" changeType="neutral" icon={Users} />
+        <StatCard title="Abonnements Actifs" value={activeMembers} change={`${totalMembers - activeMembers} inactifs`} changeType="neutral" icon={CreditCard} />
+        <StatCard title="Revenu Mensuel" value={formatDZD(Math.round(totalRevenue))} change="Revenu total généré" changeType="positive" icon={Wallet} />
+        <StatCard title="Présence Aujourd'hui" value={todayAttendance} change={`${totalMembers} membres total`} changeType="neutral" icon={CalendarCheck} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.15 }} className="glass-card rounded-xl p-5 border border-border/50">
+        <div className="glass-card rounded-xl p-5 border border-border/50">
           <div className="flex items-center gap-2 mb-4">
             <TrendingUp className="h-4 w-4 text-primary" />
             <h3 className="font-display font-semibold text-foreground">Revenus (6 mois)</h3>
@@ -138,9 +133,9 @@ const Dashboard = () => {
               <Area type="monotone" dataKey="revenue" stroke="hsl(160, 84%, 39%)" fill="url(#revenueGrad)" strokeWidth={2} />
             </AreaChart>
           </ResponsiveContainer>
-        </motion.div>
+        </div>
 
-        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.15 }} className="glass-card rounded-xl p-5 border border-border/50">
+        <div className="glass-card rounded-xl p-5 border border-border/50">
           <div className="flex items-center gap-2 mb-4">
             <Users className="h-4 w-4 text-primary" />
             <h3 className="font-display font-semibold text-foreground">Croissance des membres</h3>
@@ -154,10 +149,10 @@ const Dashboard = () => {
               <Bar dataKey="members" fill="hsl(160, 84%, 39%)" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
-        </motion.div>
+        </div>
       </div>
 
-      <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.15 }} className="glass-card rounded-xl p-5 border border-border/50">
+      <div className="glass-card rounded-xl p-5 border border-border/50">
         <h3 className="font-display font-semibold text-foreground mb-3">Alertes récentes</h3>
         <div className="space-y-2">
           {notifications.map(n => (
@@ -177,7 +172,7 @@ const Dashboard = () => {
             <div className="text-sm text-muted-foreground p-2">Aucune alerte à afficher.</div>
           )}
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 };

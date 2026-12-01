@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import { TrendingUp, TrendingDown, Minus, Activity, Flame, AlertTriangle, Zap } from "lucide-react";
 import { getMemberInsights, MemberWithRelations } from "@/hooks/useMembers";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +22,7 @@ export function MemberInsightsPanel({ member }: MemberInsightsPanelProps) {
   const activeSub = member.subscriptions?.[0];
 
   return (
-    <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4 }} className="glass-card rounded-xl p-5 space-y-5">
+    <div className="glass-card rounded-xl p-5 space-y-5">
       <div className="flex items-center justify-between">
         <h3 className="font-display font-semibold text-foreground flex items-center gap-2">
           <Activity className="h-4 w-4 text-primary" />
@@ -78,6 +77,6 @@ export function MemberInsightsPanel({ member }: MemberInsightsPanelProps) {
       <div className={`rounded-lg p-3 text-sm font-medium text-center ${riskColors[insights.riskLevel]}`}>
         {insights.message}
       </div>
-    </motion.div>
+    </div>
   );
 }

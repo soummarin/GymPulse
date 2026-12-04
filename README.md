@@ -1,4 +1,4 @@
-# 🏋️‍♂️ GymPulse — SaaS de Gestion de Salle de Sport & Fitness Center
+# GymPulse — SaaS de Gestion de Salle de Sport & Fitness Center
 
 <p align="center">
   <img src="src/images/logo.jpg" alt="GymPulse Logo" width="120" style="border-radius: 20px; box-shadow: 0 8px 30px rgba(16,185,129,0.25);" />
@@ -20,7 +20,7 @@
 
 ---
 
-## 📌 À propos du projet
+## À propos du projet
 
 **GymPulse** est une application web conçue pour répondre aux défis quotidiens des gestionnaires de complexes sportifs : réduction de l'attrition des adhérents (*churn*), simplification de l'accueil, automatisation de la facturation et visibilité financière en temps réel.
 
@@ -28,9 +28,9 @@ Développée avec une architecture moderne axée sur la réactivité, l'applicat
 
 ---
 
-## ✨ Fonctionnalités Clés
+## Fonctionnalités Clés
 
-### 📊 1. Tableau de bord exécutif & KPIs en temps réel
+### 1. Tableau de bord exécutif & KPIs en temps réel
 - **Indicateurs clés** : Nombre total de membres, abonnements actifs, chiffre d'affaires mensuel (en Dinars Algériens - DA), affluence du jour.
 - **Graphiques analytiques interactifs (Recharts)** :
   - Évolution des revenus sur les 6 derniers mois (AreaChart avec gradients).
@@ -38,36 +38,36 @@ Développée avec une architecture moderne axée sur la réactivité, l'applicat
 - **Centre d'alertes instantanées** : Signalement des abonnements arrivant à expiration sous 5 jours ou arrivés à échéance.
 - **Bouton d'amorçage rapide (Demo Seeder)** : Permet d'injecter des données de démonstration réalistes en 1 clic pour tester l'application immédiatement.
 
-### 👥 2. Gestion 360° des Membres & Export
+### 2. Gestion 360° des Membres & Export
 - **CRUD complet** : Fiches membres détaillées avec coordonnées, objectif sportif (*Prise de masse, Perte de poids, etc.*), coach attitré et date d'inscription.
 - **Exports multi-formats** :
-  - 📄 **Export PDF stylisé** : Génération de tableaux paginés aux couleurs de la marque avec `jspdf` et `jspdf-autotable`.
-  - 📊 **Export Excel (.xlsx)** : Téléchargement instantané des listes filtrées avec `xlsx`.
+  - **Export PDF stylisé** : Génération de tableaux paginés aux couleurs de la marque avec `jspdf` et `jspdf-autotable`.
+  - **Export Excel (.xlsx)** : Téléchargement instantané des listes filtrées avec `xlsx`.
 - **Filtres combinés** : Recherche en direct par nom/email, filtrage par statut d'abonnement (*Actif, Expire bientôt, Expiré*) et par coach.
 
-### 🧠 3. Analyse Comportementale & Prédiction du Churn (*Member Insights*)
+### 3. Analyse Comportementale & Prédiction du Churn (*Member Insights*)
 - Algorithme propriétaire calculant en continu :
   - **Score de constance (/100)** basé sur la fréquence de visite mensuelle.
   - **Tendance d'entraînement** (*increasing*, *decreasing*, *stable*).
-  - **Niveau de risque d'abandon** : Évaluation automatique (*Faible*, *Modéré*, *Élevé / Risque d'abandon* ⚠️) pour permettre des actions de rétention ciblées.
+  - **Niveau de risque d'abandon** : Évaluation automatique (*Faible*, *Modéré*, *Élevé / Risque d'abandon* ) pour permettre des actions de rétention ciblées.
 
-### 📋 4. Abonnements & Formules Flexibles
+### 4. Abonnements & Formules Flexibles
 - Prise en charge de 4 formules préconfigurées : **Mensuel (4 000 DA)**, **Trimestriel (10 000 DA)**, **Semestriel (18 000 DA)** et **Annuel (30 000 DA)**.
 - Gestion hybride : **accès illimité** ou **carnet de séances fixes** avec jauge de progression.
 - Modal d'attribution et de renouvellement rapide avec calcul automatique des dates d'échéance et génération synchronisée de l'écriture comptable.
 
-### 🗓️ 5. Planning Dynamique des Cours Collectifs
+### 5. Planning Dynamique des Cours Collectifs
 - Organisation sur 7 jours de la semaine (*Lundi au Dimanche*).
 - Catégorisation visuelle : *Force, Cardio, Bien-être, Combat, Danse, Renforcement*.
 - **Jauge de saturation en temps réel** : Indique le nombre de places restantes et bloque automatiquement les surréservations.
 - Modal d'inscription rapide d'un membre à une séance et création de nouveaux cours personnalisés.
 
-### 📲 6. Pointage d'Entrée & Simulation QR Code
+### 6. Pointage d'Entrée & Simulation QR Code
 - Pointage des arrivées avec horodatage automatique (*date, check-in, check-out*).
 - **Simulateur de scan QR Code** : Contrôle instantané de la validité de l'abonnement et du solde de séances avant d'autoriser l'accès.
 - Calendrier interactif mensuel par membre avec navigation précédente/suivante montrant les jours de présence.
 
-### 💳 7. Facturation & Reçus Officiels PDF
+### 7. Facturation & Reçus Officiels PDF
 - Enregistrement des paiements (Espèces / Carte bancaire).
 - **Moteur de factures imprimables haute fidélité** :
   - Logo GymPulse et coordonnées de l'établissement.
@@ -75,18 +75,18 @@ Développée avec une architecture moderne axée sur la réactivité, l'applicat
   - Filigrane de sécurité et tampon vert **"PAYÉ"**.
   - Détail des prestations, sous-total, TVA et mentions légales.
 
-### 📈 8. Suivi de l'Évolution Corporelle
+### 8. Suivi de l'Évolution Corporelle
 - Graphique d'évolution du poids corporel (kg) au fil des semaines.
 - Possibilité pour le coach ou le membre d'enregistrer de nouvelles pesées datées.
 
-### 🌓 9. Design System & Thème Sombre/Clair
+### 9. Design System & Thème Sombre/Clair
 - Interface soignée propulsée par **TailwindCSS**, **shadcn/ui** et **next-themes**.
 - Animations fluides au scroll et à la navigation avec **Framer Motion**.
 - Bascule fluide entre Mode Sombre et Mode Clair accessible depuis l'en-tête et la barre latérale.
 
 ---
 
-## 🛠️ Stack Technique & Architecture
+## Stack Technique & Architecture
 
 | Couche | Technologies |
 | :--- | :--- |
@@ -102,7 +102,7 @@ Développée avec une architecture moderne axée sur la réactivité, l'applicat
 
 ---
 
-## 🗄️ Modèle de Données (Database Schema)
+## Modèle de Données (Database Schema)
 
 ```mermaid
 erDiagram
@@ -180,7 +180,7 @@ erDiagram
 
 ---
 
-## 🚀 Installation & Démarrage Local
+## Installation & Démarrage Local
 
 ### Prérequis
 - [Node.js](https://nodejs.org/) (v18.0.0 ou supérieur)
@@ -226,7 +226,7 @@ L'application est accessible sur : `http://localhost:8080`
 
 ---
 
-## 🧪 Tests Unitaires & Qualité de Code
+## Tests Unitaires & Qualité de Code
 
 Le projet intègre une suite de tests automatisés avec **Vitest** couvrant la logique métier (calcul du risque d'attrition, formatage monétaire, cycle de vie des abonnements) :
 
@@ -243,7 +243,7 @@ npm run build
 
 ---
 
-## 💼 Mise en Valeur sur votre CV Développeur
+## Mise en Valeur sur votre CV Développeur
 
 Si vous présentez ce projet lors d'un entretien technique ou sur votre portfolio, voici les points forts d'ingénierie à souligner :
 
@@ -256,12 +256,12 @@ Si vous présentez ce projet lors d'un entretien technique ou sur votre portfoli
 
 ---
 
-## 📄 Licence
+## Licence
 
 Ce projet est sous licence [MIT](LICENSE). Libre d'utilisation pour vos projets personnels et présentations professionnelles.
 
 ---
 
 <p align="center">
-  Développé avec passion pour propulser les performances des salles de sport modernes 🚀
+  Développé avec passion pour propulser les performances des salles de sport modernes
 </p>

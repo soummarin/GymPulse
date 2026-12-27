@@ -20,6 +20,12 @@
 
 ---
 
+## Démo
+
+![Tableau de bord, membres, planning, paiements et présences](docs/demo/demo.gif)
+
+Enregistrée en mode démo, avec des données fictives.
+
 ## À propos du projet
 
 **GymPulse** est une application web conçue pour répondre aux défis quotidiens des gestionnaires de complexes sportifs : réduction de l'attrition des adhérents (*churn*), simplification de l'accueil, automatisation de la facturation et visibilité financière en temps réel.
